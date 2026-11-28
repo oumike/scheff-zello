@@ -63,8 +63,8 @@ button:disabled{opacity:.5;cursor:default}
   <h2>Unlock web configuration</h2>
   <form id="unlock-form">
     <label for="access-code">Access code shown on the device</label>
-    <input id="access-code" type="password" inputmode="numeric" minlength="10" maxlength="10"
-      pattern="[0-9]{10}" autocomplete="current-password" required>
+    <input id="access-code" type="password" inputmode="numeric" minlength="4" maxlength="4"
+      pattern="[0-9]{4}" autocomplete="current-password" required>
     <button id="unlock" class="go" type="submit">Unlock</button>
   </form>
   <div id="access-msg" class="msg"></div>

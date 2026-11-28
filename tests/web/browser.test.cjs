@@ -109,7 +109,7 @@ test('locked pages do not expose settings and unlock resumes authenticated reque
   assert.equal(p.el('config').hidden, true);
   assert.equal(p.el('access').hidden, false);
   assert.equal(p.requests.some(r => r.url === '/api/channels'), false);
-  p.input('access-code', '0123456789');
+  p.input('access-code', '0123');
   await p.el('unlock-form').onsubmit({preventDefault() {}});
   await settle();
   assert.equal(p.el('config').hidden, false);

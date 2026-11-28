@@ -37,7 +37,7 @@ static size_t saved_count;
 static int settings_writes, fail_heap, fail_open, fail_write, fail_flush, fail_close;
 static int sd_mount_calls, crash_deletions;
 static int fail_settings, change_volume_on_replace, fail_auth_storage;
-static char stored_code[ACCESS_CODE_LEN + 1];
+static char stored_code[16];
 static httpd_uri_t routes[24];
 static size_t route_count;
 static TickType_t ticks;
@@ -662,6 +662,12 @@ static int test_auth_lifetime(void)
     req.cookie = old_session;
     CHECK(dispatch(&req, "/api/status", HTTP_GET) != ESP_OK);
     CHECK(!strncmp(req.status, "401", 3));
+    CHECK(httpd_stop(s_httpd) == ESP_OK);
+    s_httpd = NULL;
+    // A 10-digit code saved by an earlier release is replaced with a short one.
+    strcpy(stored_code, "0123456789");
+    CHECK(web_config_start() == ESP_OK && strlen(web_config_access_code()) == ACCESS_CODE_LEN);
+    CHECK(!strcmp(stored_code, web_config_access_code()));
     CHECK(httpd_stop(s_httpd) == ESP_OK);
     s_httpd = NULL;
     strcpy(stored_code, "corrupt");

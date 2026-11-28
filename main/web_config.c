@@ -65,7 +65,8 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 static httpd_handle_t s_httpd;
 static bool s_ap_stop_pending;
-#define ACCESS_CODE_LEN 10
+#define ACCESS_CODE_LEN 4
+#define ACCESS_CODE_OLD_LEN 10  // saved by earlier releases; replaced on first start
 #define AUTH_WINDOW_MS 60000
 #define AUTH_ATTEMPTS 5
 #define SESSION_COOKIE "scheff_zello_session"
@@ -133,8 +134,17 @@ static esp_err_t auth_init(void)
     nvs_handle_t h;
     esp_err_t err = nvs_open("web", NVS_READWRITE, &h);
     if (err != ESP_OK) return err;
-    size_t size = sizeof(s_access_code);
-    err = nvs_get_str(h, "access_code", s_access_code, &size);
+    char stored[ACCESS_CODE_OLD_LEN + 1] = {0};
+    size_t size = sizeof(stored);
+    err = nvs_get_str(h, "access_code", stored, &size);
+    if (err == ESP_OK && size == ACCESS_CODE_OLD_LEN + 1 && strspn(stored, "0123456789") == ACCESS_CODE_OLD_LEN) {
+        err = ESP_ERR_NVS_NOT_FOUND;
+    } else if (err == ESP_OK && size == sizeof(s_access_code) &&
+               strspn(stored, "0123456789") == ACCESS_CODE_LEN) {
+        memcpy(s_access_code, stored, sizeof(s_access_code));
+    } else if (err == ESP_OK || err == ESP_ERR_NVS_INVALID_LENGTH) {
+        err = ESP_ERR_INVALID_STATE;
+    }
     if (err == ESP_ERR_NVS_NOT_FOUND) {
         size_t digits = 0;
         while (digits < ACCESS_CODE_LEN) {
@@ -147,9 +157,6 @@ static esp_err_t auth_init(void)
         s_access_code[ACCESS_CODE_LEN] = 0;
         if (err == ESP_OK) err = nvs_set_str(h, "access_code", s_access_code);
         if (err == ESP_OK) err = nvs_commit(h);
-    } else if (err == ESP_OK && (size != sizeof(s_access_code) ||
-               strspn(s_access_code, "0123456789") != ACCESS_CODE_LEN)) {
-        err = ESP_ERR_INVALID_STATE;
     }
     nvs_close(h);
     if (err != ESP_OK) return err;

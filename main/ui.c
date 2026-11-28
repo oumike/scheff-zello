@@ -468,39 +468,69 @@ void ui_run_async(const char *name, void (*fn)(void *), void *arg)
 
 // ---- boot ------------------------------------------------------------------
 
-void ui_web_hint_update(lv_obj_t *label)
+// Sets the label to how to reach the web config, with the access code picked
+// out in white, or without it when `with_code` is false (ui_web_hint shows it
+// large on its own line). Returns whether the web config can be reached.
+static bool web_hint_set(lv_obj_t *label, bool with_code)
 {
     const char *code = web_config_access_code();
     if (!code) {
         lv_label_set_text(label, "Web configuration unavailable.");
-        return;
+        return false;
+    }
+    lv_label_set_recolor(label, true);
+    char line[40] = "", inline_code[32] = "";
+    if (with_code) {
+        snprintf(line, sizeof(line), "\nAccess code: #ffffff %s#", code);
+        snprintf(inline_code, sizeof(inline_code), "  Code: #ffffff %s#", code);
     }
     char ip[16];
     bool sta = net_wifi_sta_ip(ip, sizeof(ip));
     if (net_wifi_ap_active() && sta) {
         lv_label_set_text_fmt(label,
                               LV_SYMBOL_SETTINGS " Or use a browser: open http://%s, or join Wi-Fi \"%s\" "
-                              "and open http://192.168.4.1\nAccess code: %s",
-                              ip, net_wifi_ap_ssid(), code);
+                              "and open http://192.168.4.1%s",
+                              ip, net_wifi_ap_ssid(), line);
     } else if (net_wifi_ap_active()) {
         lv_label_set_text_fmt(label,
                               LV_SYMBOL_SETTINGS " Or set up from a phone or computer: join Wi-Fi \"%s\", "
-                              "then open http://192.168.4.1\nAccess code: %s",
-                              net_wifi_ap_ssid(), code);
+                              "then open http://192.168.4.1%s",
+                              net_wifi_ap_ssid(), line);
     } else if (sta) {
 #if WEB_CONFIG_PORT != 80
-        lv_label_set_text_fmt(label, "Web: %s:%d  Code: %s", ip, WEB_CONFIG_PORT, code);
+        lv_label_set_text_fmt(label, "Web: %s:%d%s", ip, WEB_CONFIG_PORT, inline_code);
 #else
-        lv_label_set_text_fmt(label, "Web: %s  Code: %s", ip, code);
+        lv_label_set_text_fmt(label, "Web: %s%s", ip, inline_code);
 #endif
     } else {
         lv_label_set_text(label, "");
+        return false;
+    }
+    return true;
+}
+
+void ui_web_hint_update(lv_obj_t *label)
+{
+    web_hint_set(label, true);
+}
+
+// The hint's user data is the box holding the "Access code" caption and the
+// code itself.
+static void web_hint_refresh(lv_obj_t *label)
+{
+    lv_obj_t *box = lv_obj_get_user_data(label);
+    const char *code = web_config_access_code();
+    if (web_hint_set(label, false) && code) {
+        lv_label_set_text(lv_obj_get_child(box, 1), code);
+        lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
     }
 }
 
 static void web_hint_tick(lv_timer_t *t)
 {
-    ui_web_hint_update(lv_timer_get_user_data(t));
+    web_hint_refresh(lv_timer_get_user_data(t));
 }
 
 static void web_hint_deleted(lv_event_t *e)
@@ -511,7 +541,15 @@ static void web_hint_deleted(lv_event_t *e)
 lv_obj_t *ui_web_hint(lv_obj_t *parent)
 {
     lv_obj_t *label = ui_label(parent, "", UI_FONT_SMALL, UI_COLOR_MUTED);
-    ui_web_hint_update(label);
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    ui_label(box, "Access code", UI_FONT_SMALL, UI_COLOR_MUTED);
+    lv_obj_t *code = ui_label(box, "", UI_FONT_TITLE, lv_color_white());
+    lv_obj_set_style_text_letter_space(code, UI_GAP, 0);
+    lv_obj_set_user_data(label, box);
+    web_hint_refresh(label);
     lv_timer_t *timer = lv_timer_create(web_hint_tick, STATUS_REFRESH_MS, label);
     lv_obj_add_event_cb(label, web_hint_deleted, LV_EVENT_DELETE, timer);
     return label;
