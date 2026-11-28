@@ -2,7 +2,8 @@ set(srcs "app_main.c" "board.c" "display.c" "audio.c" "ptt.c" "sdcard.c"
          "lv_mem_psram.c" "net_wifi.c" "settings.c" "file_store.c" "xml_util.c" "yaml_util.c" "channel_list.c"
          "opus_codec.c" "jwt_util.c" "zello_client.c" "onboard.c" "web_config.c"
          "console_cmds.c" "crash_report.c"
-         "ui.c" "ui_wifi.c" "ui_account.c" "ui_channels.c" "ui_home.c" "ui_saver.c")
+         "ui.c" "ui_wifi.c" "ui_account.c" "ui_channels.c" "ui_home.c" "ui_saver.c" "ui_notes.c"
+         "release_notes.c")
 
 # The T-Deck's and Tanmatsu's keyboards; the Wio Tracker L2's LCD driver.
 set(board_requires "")
@@ -28,7 +29,7 @@ endif()
 idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS "."
-    EMBED_TXTFILES "web/index.html"
+    EMBED_TXTFILES "web/index.html" "../RELEASE_NOTES.md"
     PRIV_REQUIRES opus esp_driver_i2c esp_driver_i2s esp_driver_gpio
                   esp_driver_sdmmc esp_driver_spi esp_driver_ledc esp_adc esp_netif esp_event esp_wifi nvs_flash console
                   lwip esp_timer esp_lcd esp_lvgl_port lvgl fatfs wear_levelling

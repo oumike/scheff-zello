@@ -232,11 +232,22 @@ GitHub Actions (`.github/workflows/`):
 - **Build** runs the host tests and builds every board from a clean checkout on
   each push and pull request to `main`; the factory images are kept as run
   artifacts.
-- **Release** (run by hand from the Actions tab) builds every board with the
-  new version, commits `VERSION`, tags `vX.Y.Z`, publishes the images (and the
-  CardputerZero `.deb`) as a
-  GitHub release and redeploys the site. Leave the version blank to release
-  `VERSION` as-is, or its next patch if that is already tagged.
+- **Release** runs the host tests, builds every board with the new version
+  (keeping each board's `firmware.elf` as a 90-day debug-symbols artifact),
+  commits `VERSION`, tags `vX.Y.Z` and publishes the images as a GitHub
+  release with `RELEASE_NOTES.md` as its notes. It then builds the
+  CardputerZero `.deb` from the tag, attaches it, and redeploys the site.
+  `recreate` replaces a version that is already released.
+
+Cut a release with `scripts/release.sh`. It asks for the version, drafts
+`RELEASE_NOTES.md` with Claude (`ANTHROPIC_API_KEY` or the `claude` CLI) from
+the changes since the last tag, lets you accept, edit or reject it, commits
+and pushes it, and dispatches **Release**. `--notes-only` just writes the
+notes; `--use-committed-notes` publishes them as they stand; `--force`
+re-cuts an existing version. The firmware embeds `RELEASE_NOTES.md` and shows
+it under Settings > Release notes, so the device and the release say the same
+thing. After the release, publish the `.deb` to the CardputerZero App Store
+with `czdev publish --deb <deb>` from `linux/packaging`.
 - **Pages** publishes `site/` with the latest release's images and an
   esp-web-tools manifest per board (from `site/devices.json`).
   `scripts/build-site.py` splits each image around its data partitions so the

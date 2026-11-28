@@ -1,8 +1,16 @@
 name: Release
 
-# Manual only: Actions -> Release -> Run workflow. Builds every board with the
-# new version, commits VERSION, tags vX.Y.Z, publishes the factory images and
-# the CardputerZero .deb as a GitHub release and redeploys the site so its flasher offers them.
+# Cuts a release: builds every board with the new version (after the host
+# tests), commits VERSION, tags vX.Y.Z, publishes the factory images with
+# RELEASE_NOTES.md as the notes, builds the CardputerZero .deb from the tag and
+# attaches it, and redeploys the site so its flasher offers the new images.
+#
+# Manual only. Start it with ./scripts/release.sh, which writes the notes,
+# has you review them, commits them and dispatches this with the version. The
+# notes are committed rather than written here because the firmware embeds
+# RELEASE_NOTES.md (Settings > Release notes): the device shows the same text
+# the release publishes. Dispatched by hand from the Actions tab, it publishes
+# whatever RELEASE_NOTES.md holds, so update that first.
 
 on:
   workflow_dispatch:
@@ -11,7 +19,12 @@ on:
         description: 'Version, e.g. 0.2.0 (blank = VERSION if untagged, else bump its patch)'
         type: string
         default: ''
+      recreate:
+        description: 'Replace an existing release of this version (re-cut)'
+        type: boolean
+        default: false
 
+# One release at a time, and never cancel a run mid-publish.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -34,6 +47,7 @@ jobs:
       - id: pick
         env:
           REQUESTED: ${{ inputs.version }}
+          RECREATE: ${{ inputs.recreate }}
         run: |
           set -euo pipefail
           current=$(head -n1 VERSION)
@@ -49,18 +63,20 @@ jobs:
             echo "::error::'$version' is not a MAJOR.MINOR.PATCH version."
             exit 1
           fi
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "::error::v$version is already tagged."
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null && [ "$RECREATE" != "true" ]; then
+            echo "::error::v$version is already tagged. Run with recreate to replace it."
             exit 1
           fi
           echo "Releasing v$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # build.yml runs the host tests first and builds the boards only if they pass.
   build:
     needs: version
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      skip_deb: true
 
   publish:
     name: Publish
@@ -68,8 +84,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tag: v${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v4
         with:
@@ -81,19 +101,60 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
+          RECREATE: ${{ inputs.recreate }}
         run: |
           set -euo pipefail
+          tag="v$VERSION"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           printf '%s\n' "$VERSION" > VERSION
           if ! git diff --quiet VERSION; then
-            git commit -m "Release v$VERSION [skip ci]" VERSION
+            git commit -m "Release $tag [skip ci]" VERSION
             git push origin HEAD:main
           fi
-          git tag "v$VERSION"
-          git push origin "v$VERSION"
-          gh release create "v$VERSION" dist/*.bin dist/*.deb \
-            --title "v$VERSION" --generate-notes --verify-tag
+          # Replaced only now, with its successor built and committed, so the
+          # window with no release at all is as short as it can be.
+          if [ "$RECREATE" = "true" ]; then
+            gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+            git push origin ":refs/tags/$tag" 2>/dev/null || true
+            git tag -d "$tag" 2>/dev/null || true
+          fi
+          git tag "$tag"
+          git push origin "$tag"
+          # The reviewed notes first; GitHub's list of changes goes under them.
+          notes=(--generate-notes)
+          if [ -s RELEASE_NOTES.md ]; then
+            notes=(--notes-file RELEASE_NOTES.md --generate-notes)
+          else
+            echo "::warning::RELEASE_NOTES.md is empty; publishing GitHub's generated notes only."
+          fi
+          gh release create "$tag" dist/*.bin --title "$tag" "${notes[@]}" --verify-tag
+
+  cardputer-zero:
+    # The CardputerZero runs Scheff for Zello as a Linux app: build its .deb
+    # natively on arm64 from the release tag and attach it to the release
+    # published above. It goes to the CardputerZero App Store from there with
+    # `czdev publish` (linux/packaging).
+    name: CardputerZero .deb
+    needs: publish
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.publish.outputs.tag }}
+
+      - name: Build and package
+        run: ./scripts/build-cardputer-zero.sh --deb
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: gh release upload "$TAG" dist/*.deb --clobber
 
   pages:
     needs: publish

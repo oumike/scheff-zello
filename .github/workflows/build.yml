@@ -23,6 +23,10 @@ on:
         description: 'Version to stamp into VERSION before building'
         type: string
         default: ''
+      skip_deb:
+        description: 'Leave out the CardputerZero .deb (the release builds it from the tag)'
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
@@ -101,9 +105,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # A release's symbols are the only copy that matches the published
+      # image, so they are what a crash backtrace decodes against.
+      - name: Keep debug symbols
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-symbols-v${{ inputs.version }}-${{ matrix.env }}
+          path: .pio/ci/${{ matrix.env }}/firmware.elf
+          if-no-files-found: error
+          retention-days: 90
+
   cardputer-zero:
     name: CardputerZero (.deb)
     needs: host-tests
+    if: ${{ !inputs.skip_deb }}
     # Native arm64, in the same Debian trixie image the local script uses.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30

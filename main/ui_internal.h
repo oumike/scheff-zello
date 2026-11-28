@@ -250,6 +250,8 @@ void ui_web_hint_update(lv_obj_t *label);
 // A web-config hint label under `parent` that keeps itself current as the
 // hotspot comes and goes and the station gets an address.
 lv_obj_t *ui_web_hint(lv_obj_t *parent);
+// Release notes for this build, full screen over whatever is showing.
+void ui_release_notes_show(void);
 
 // ---- building blocks ----
 

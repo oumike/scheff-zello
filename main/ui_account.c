@@ -174,6 +174,11 @@ static void settings_escape(lv_event_t *e)
     if (s_root && lv_screen_active() == s_root) close_settings();
 }
 
+static void notes_clicked(lv_event_t *e)
+{
+    ui_release_notes_show();
+}
+
 static void backup_clicked(lv_event_t *e)
 {
     ui_backup_save();
@@ -373,6 +378,8 @@ void ui_account_edit(void)
              "card. Restore reads the newest backup there and replaces them.",
 #endif
              UI_FONT_SMALL, UI_COLOR_MUTED);
+    ui_label(col, "About", UI_FONT, UI_COLOR_ACCENT);
+    ui_button(col, LV_SYMBOL_LIST "  Release notes", UI_COLOR_PANEL, notes_clicked, NULL);
     ui_spacer(col);
 #if UI_LANDSCAPE
     // Side by side: stacked full-width buttons cost a wide screen too much height.

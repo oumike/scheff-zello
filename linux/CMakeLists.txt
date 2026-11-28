@@ -83,14 +83,26 @@ endif()
 set(INDEX_C ${CMAKE_CURRENT_BINARY_DIR}/index_html.c)
 add_custom_command(
   OUTPUT ${INDEX_C}
-  COMMAND ${CMAKE_COMMAND} -DIN=${MAIN}/web/index.html -DOUT=${INDEX_C} -P ${CMAKE_CURRENT_LIST_DIR}/embed.cmake
+  COMMAND ${CMAKE_COMMAND} -DIN=${MAIN}/web/index.html -DOUT=${INDEX_C} -DNAME=index_html
+          -P ${CMAKE_CURRENT_LIST_DIR}/embed.cmake
   DEPENDS ${MAIN}/web/index.html ${CMAKE_CURRENT_LIST_DIR}/embed.cmake
+  VERBATIM)
+
+# RELEASE_NOTES.md the same way, for Settings > Release notes.
+set(NOTES_MD ${CMAKE_CURRENT_LIST_DIR}/../RELEASE_NOTES.md)
+set(NOTES_C ${CMAKE_CURRENT_BINARY_DIR}/release_notes_md.c)
+add_custom_command(
+  OUTPUT ${NOTES_C}
+  COMMAND ${CMAKE_COMMAND} -DIN=${NOTES_MD} -DOUT=${NOTES_C} -DNAME=release_notes_md
+          -P ${CMAKE_CURRENT_LIST_DIR}/embed.cmake
+  DEPENDS ${NOTES_MD} ${CMAKE_CURRENT_LIST_DIR}/embed.cmake
   VERBATIM)
 
 # ---- the app -------------------------------------------------------------
 add_executable(scheff-zello
   main_linux.c
   ${INDEX_C}
+  ${NOTES_C}
   compat/esp_http_server.c
   compat/esp_misc.c
   compat/esp_websocket_client.c
@@ -109,11 +121,13 @@ add_executable(scheff-zello
   ${MAIN}/jwt_util.c
   ${MAIN}/onboard.c
   ${MAIN}/opus_codec.c
+  ${MAIN}/release_notes.c
   ${MAIN}/settings.c
   ${MAIN}/ui.c
   ${MAIN}/ui_account.c
   ${MAIN}/ui_channels.c
   ${MAIN}/ui_home.c
+  ${MAIN}/ui_notes.c
   ${MAIN}/ui_saver.c
   ${MAIN}/ui_wifi.c
   ${MAIN}/web_config.c
