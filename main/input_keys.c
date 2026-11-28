@@ -211,6 +211,11 @@ static esp_err_t backend_init(void)
             .scl_speed_hz = 100000,
         };
         if (i2c_master_bus_add_device(board_main_i2c_bus(), &dev, &s_kb) != ESP_OK) s_kb = NULL;
+        // Back to character mode: firmware that read the raw matrix (EchoLink
+        // does) leaves the keyboard's own chip in raw mode until power-off.
+        // Keyboard firmware too old for raw mode ignores this.
+        const uint8_t key_mode = 0x04;
+        if (s_kb) i2c_master_transmit(s_kb, &key_mode, 1, 50);
     }
     if (!s_kb) ESP_LOGE(TAG, "keyboard not found at 0x%02x", BOARD_KB_ADDR);
 
