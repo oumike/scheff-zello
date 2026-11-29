@@ -25,3 +25,13 @@ CONFIG_ESP_HOSTED_SDIO_CLOCK_FREQ_KHZ=10000
 # Reset the C6 on every boot, as arduino-esp32 (monster-cyberspace) does.
 CONFIG_ESP_HOSTED_SLAVE_RESET_ON_EVERY_HOST_BOOTUP=y
 CONFIG_ESP_HOSTED_HOST_RESTART_NO_COMMUNICATION_WITH_SLAVE=n
+
+# Keep internal RAM for what needs it. ESP-Hosted takes its SDIO receive
+# buffers from internal DMA RAM unless told otherwise; when a 2 KB one could
+# not be had as the Zello TLS connection opened, the read was dropped and the
+# link to the C6 never recovered (no traffic, Wi-Fi status RPCs failing). The
+# P4's GDMA reaches PSRAM, so the buffers go there, as do mbedTLS's, and only
+# allocations up to 4 KB stay internal (as on the ESP32-S3 boards).
+CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
