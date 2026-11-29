@@ -1,8 +1,8 @@
 ### New
-- Settings has a Release notes page with the notes for the version installed.
+- Tab5: a double tap on the screensaver wakes the screen. Holding a finger on it for 2 seconds still works too.
 
 ### Changed
-- The web configuration access code is now 4 digits and is shown large on the setup screens. A device with a 10-digit code from an earlier version gets a new 4-digit code the first time it starts.
+- The screensaver now shows the Scheff logo bouncing round the screen instead of the schefflera.
 
 ### Fixed
-- T-Deck: the keyboard types again when the device last ran Scheff for EchoLink and was not powered off in between.
+- Tab5: Zello connects again. The Wi-Fi link could run out of memory and stop passing traffic, which made connecting to Zello time out.
