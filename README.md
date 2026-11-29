@@ -90,7 +90,7 @@ implemented; it has not yet been through a long soak test on hardware.
   on-screen keyboard, with the T-Display-P4's layout.
 - Push-to-talk is the **Talk button** on screen. The Tab5 has no button the
   firmware can read, so **touching the screensaver** stands in for the screen
-  button: a tap relights a dark screen, a 2 s hold wakes it.
+  button: a tap relights a dark screen, a double tap or a 2 s hold wakes it.
 - Audio is the ES8388 DAC into the speaker amplifier and the ES7210 microphone
   ADC, sharing one I2S port. Which ES7210 channel carries the microphone is
   not confirmed yet: `MIC_SLOT` in `main/audio.c` averages both.
@@ -323,7 +323,7 @@ The home screen is also the talk screen:
 ### Screensaver
 
 After 2 minutes untouched (once set up), or a tap on the board's screen button,
-the screen shows a schefflera bouncing slowly round it, carrying the Zello
+the screen shows the Scheff logo bouncing slowly round it, carrying the Zello
 status on one line: the channel and how many are listening, or who is
 talking. Audio keeps playing. After 10 more minutes the screen goes dark.
 
@@ -333,7 +333,8 @@ talking. Audio keeps playing. After 10 more minutes the screen goes dark.
 - Push-to-talk is ignored while the screensaver is up or the screen is dark.
 - The screen button is **BOOT** on the T-Display-P4, **Wake** on the Wio
   Tracker L2 and **Power** on the Tanmatsu; the T-Deck uses a held trackball
-  click (or any key to wake), and the Tab5 a touch on the screensaver.
+  click (or any key to wake), and the Tab5 a touch on the screensaver, where
+  a **double tap** wakes it too.
 
 ## Backup and restore
 
@@ -417,6 +418,7 @@ crash [test]                last reset reason and crash reports; 'test' crashes 
 | `crash_report.c` | Crash-surviving log ring, core dump and disconnect reports to microSD |
 | `web_config.c` | HTTP API, the setup hotspot's lifetime, backup export/import |
 | `ui*.c` | LVGL screens: Wi-Fi, account, channels, home/talk, the screensaver |
+| `saver_logo.c` | The screensaver's logo, generated from `linux/packaging/icon.svg` by `scripts/make_saver_logo.py` |
 | `xml_util.c` | The little XML the stored channel list (and old XML backups) need |
 | `yaml_util.c` | The little YAML the backup file needs |
 

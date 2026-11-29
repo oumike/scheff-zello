@@ -128,6 +128,7 @@ add_executable(scheff-zello
   ${MAIN}/ui_channels.c
   ${MAIN}/ui_home.c
   ${MAIN}/ui_notes.c
+  ${MAIN}/saver_logo.c
   ${MAIN}/ui_saver.c
   ${MAIN}/ui_wifi.c
   ${MAIN}/web_config.c

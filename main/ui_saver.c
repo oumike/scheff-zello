@@ -7,7 +7,7 @@
 //
 // A tap puts the UI away; only a two-second hold brings it back, which is the
 // one input a pocket doesn't produce. A tap on a dark screen lights the
-// screensaver again. The screensaver is a schefflera bouncing slowly round a
+// screensaver again. The screensaver is the logo bouncing slowly round a
 // black screen, carrying one line of Zello status with it: the channel and
 // how many are listening, or who is talking (moving all of it keeps the
 // AMOLED from burning in).
@@ -16,15 +16,16 @@
 // the Wio Tracker L2. The T-Deck has none to spare, so, as on camillia-mt,
 // holding the trackball click puts it away from anywhere but Home (where the
 // click is talk) and wakes it; a short click stays Enter, and a typed key
-// wakes it too.
+// wakes it too. The Tab5 has no button it can read, so the screen is its
+// button: a tap lights a dark screen, and a double tap or a 2 s hold wakes it.
 
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "board.h"
 #include "onboard.h"
+#include "saver_logo.h"
 #include "ui.h"
 #include "ui_internal.h"
 #include "zello_client.h"
@@ -37,26 +38,27 @@ static const char *TAG = "saver";
 #define IDLE_MS        (2 * 60 * 1000)   // UI untouched this long: screensaver
 #define DARK_MS        (10 * 60 * 1000)  // screensaver up this long: dark panel
 #define HOLD_MS        2000
+#define DOUBLE_TAP_MS  500               // tap to tap, for a double tap (Tab5)
 #define DEBOUNCE_MS    25
 #define TICK_MS        25
 #define MOVE_EVERY     2                 // ticks per bounce step
 #define TEXT_EVERY     20                // ticks per status refresh
 
 #if CONFIG_ZELLO_BOARD_TANMATSU
-#define PLANT 150
+#define LOGO  (&saver_logo_150)
 #define BOX_W 460
 #define STEP  2
 #elif CONFIG_ZELLO_BOARD_CARDPUTER_ZERO
 // The LCD's size, or the Tanmatsu's in a desktop window.
-#define PLANT UI_DESK(150, 72)
+#define LOGO  UI_DESK(&saver_logo_150, &saver_logo_72)
 #define BOX_W UI_DESK(460, 200)
 #define STEP  UI_DESK(2, 1)
 #elif CONFIG_IDF_TARGET_ESP32S3
-#define PLANT 72
+#define LOGO  (&saver_logo_72)
 #define BOX_W 200
 #define STEP  1
 #else
-#define PLANT 220
+#define LOGO  (&saver_logo_220)
 #define BOX_W 480
 #define STEP  2
 #endif
@@ -70,67 +72,14 @@ static int32_t s_x, s_y, s_dx, s_dy;  // set by the first show()
 static uint32_t s_ticks;
 static char s_status_cache[160];
 
-// ---- the plant -------------------------------------------------------------
+// ---- the logo -------------------------------------------------------------
 
-// A schefflera's palmate leaf: seven leaflets fanned round the top of a
-// stalk, the middle one longest.
-#define LEAFLETS 7
-static const int16_t kAngle[LEAFLETS] = {-112, -75, -37, 0, 37, 75, 112};
-static const uint8_t kLength[LEAFLETS] = {62, 82, 95, 100, 95, 82, 62};  // % of the longest
-static lv_point_precise_t s_leaf_pts[LEAFLETS][2], s_rib_pts[LEAFLETS][2], s_stalk_pts[2];
-
-static lv_obj_t *line(lv_obj_t *parent, const lv_point_precise_t *pts, int32_t width, lv_color_t color)
+static lv_obj_t *logo_create(lv_obj_t *parent)
 {
-    lv_obj_t *l = lv_line_create(parent);
-    lv_line_set_points(l, pts, 2);
-    lv_obj_set_style_line_width(l, width, 0);
-    lv_obj_set_style_line_color(l, color, 0);
-    lv_obj_set_style_line_rounded(l, true, 0);
-    lv_obj_set_pos(l, 0, 0);
-    return l;
-}
-
-static lv_obj_t *plant_create(lv_obj_t *parent)
-{
-    const float hub_x = PLANT / 2.0f, hub_y = PLANT * 0.52f;
-    const float longest = PLANT * 0.46f, start = PLANT * 0.06f;
-    const int32_t leaf_w = PLANT * 15 / 100;
-    const int32_t rib_w = PLANT / 70 > 1 ? PLANT / 70 : 1;
-    const int32_t stalk_w = PLANT / 28 > 2 ? PLANT / 28 : 2;
-
-    lv_obj_t *p = lv_obj_create(parent);
-    lv_obj_remove_style_all(p);
-    lv_obj_set_size(p, PLANT, PLANT);
-    lv_obj_remove_flag(p, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-
-    s_stalk_pts[0] = (lv_point_precise_t){hub_x, hub_y};
-    s_stalk_pts[1] = (lv_point_precise_t){hub_x, PLANT - stalk_w};
-    line(p, s_stalk_pts, stalk_w, lv_color_hex(0x7a8b3a));
-
-    for (int i = 0; i < LEAFLETS; i++) {
-        float a = kAngle[i] * (float)M_PI / 180.0f;
-        float s = sinf(a), c = cosf(a);
-        // The rounded caps reach half a width past each end.
-        float tip = longest * kLength[i] / 100.0f - leaf_w / 2.0f;
-        s_leaf_pts[i][0] = (lv_point_precise_t){hub_x + s * start, hub_y - c * start};
-        s_leaf_pts[i][1] = (lv_point_precise_t){hub_x + s * tip, hub_y - c * tip};
-        s_rib_pts[i][0] = s_leaf_pts[i][0];
-        s_rib_pts[i][1] = (lv_point_precise_t){hub_x + s * tip * 0.9f, hub_y - c * tip * 0.9f};
-        line(p, s_leaf_pts[i], leaf_w, lv_color_hex(i % 2 ? 0x2e8b4e : 0x3fa65f));
-    }
-    for (int i = 0; i < LEAFLETS; i++) {
-        lv_obj_t *rib = line(p, s_rib_pts[i], rib_w, lv_color_hex(0xb9eac5));
-        lv_obj_set_style_line_opa(rib, LV_OPA_70, 0);
-    }
-
-    lv_obj_t *hub = lv_obj_create(p);
-    lv_obj_remove_style_all(hub);
-    lv_obj_set_size(hub, leaf_w, leaf_w);
-    lv_obj_set_pos(hub, (int32_t)hub_x - leaf_w / 2, (int32_t)hub_y - leaf_w / 2);
-    lv_obj_set_style_radius(hub, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(hub, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(hub, lv_color_hex(0x2a6b3c), 0);
-    return p;
+    lv_obj_t *img = lv_image_create(parent);
+    lv_image_set_src(img, LOGO);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    return img;
 }
 
 // ---- status ----------------------------------------------------------------
@@ -180,7 +129,7 @@ static void show(const char *why)
     lv_obj_set_style_pad_row(s_box, UI_GAP, 0);
     lv_obj_remove_flag(s_box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
-    plant_create(s_box);
+    logo_create(s_box);
     s_status = ui_label(s_box, "", UI_FONT, UI_COLOR_MUTED);
     lv_obj_set_size(s_status, LV_PCT(100), lv_font_get_line_height(UI_FONT));
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_DOT);
@@ -265,7 +214,7 @@ static bool button_down(void)
     return gpio_get_level(BOARD_TBALL_CLICK) == 0;
 #elif CONFIG_ZELLO_BOARD_TAB5
     // No readable button: a touch on the screensaver stands in for one, so a
-    // tap relights a dark screen and a 2 s hold wakes it.
+    // tap relights a dark screen, and a double tap or a 2 s hold wakes it.
     lv_indev_t *touch = touch_indev();
     return s_state != SAVER_OFF && touch && lv_indev_get_state(touch) == LV_INDEV_STATE_PRESSED;
 #else
@@ -275,7 +224,14 @@ static bool button_down(void)
 
 static void button_tap(void)
 {
-#if CONFIG_ZELLO_BOARD_TDECK
+#if CONFIG_ZELLO_BOARD_TAB5
+    // The finger is already up, so nothing is left to press the UI.
+    static uint32_t last_tap;
+    bool second = last_tap && lv_tick_elaps(last_tap) <= DOUBLE_TAP_MS;
+    last_tap = second ? 0 : lv_tick_get();
+    if (second) wake("double tap");
+    else if (s_state == SAVER_DARK) relight();
+#elif CONFIG_ZELLO_BOARD_TDECK
     // The click: Enter, and nothing while the UI is away.
     if (s_state == SAVER_OFF) input_keys_click();
 #else
