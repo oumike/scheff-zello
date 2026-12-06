@@ -175,6 +175,8 @@ PlatformIO fetches and manages ESP-IDF itself; no separate install is needed.
 ./scripts/build-upload-monitor.sh --wio-tracker-l2   # Wio Tracker L2
 ./scripts/build-upload-monitor.sh --tanmatsu # Tanmatsu (replaces the launcher)
 ./scripts/build-upload-monitor.sh --tab5     # M5Stack Tab5
+./scripts/build-upload-monitor.sh -Z        # CardputerZero: build the .deb, install on mike@basil
+./scripts/build-upload-monitor.sh -Z --cz-host=user@host   # ... on another CardputerZero
 ./scripts/build-upload-monitor.sh -B         # compile only, no device needed
 ./scripts/build-upload-monitor.sh --port /dev/cu.usbmodem1101
 ./scripts/build-upload-monitor.sh -E         # erase flash first (wipes settings)
