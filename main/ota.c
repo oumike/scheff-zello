@@ -178,9 +178,13 @@ static bool verify_signature(const uint8_t hash[32], const uint8_t *sig, size_t 
     return rc == 0;
 }
 
-// Two app slots of this project's table with the running app in one of them.
-// A board still on the old single-slot table gets no update: it has nowhere
-// to put one until it is flashed over USB once.
+// This project's two app slots (partitions.csv) with the running app in one
+// of them. A board still on the old single-slot table, or running under
+// another table with OTA slots of its own (e.g. a launcher), gets no update.
+#define SLOT0_ADDR 0x20000
+#define SLOT0_SIZE 0x5F0000
+#define SLOT1_ADDR 0xA50000
+#define SLOT1_SIZE 0x5B0000
 static bool layout_supports_update(void)
 {
     const esp_partition_t *s0 =
@@ -188,7 +192,8 @@ static bool layout_supports_update(void)
     const esp_partition_t *s1 =
         esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, NULL);
     const esp_partition_t *run = esp_ota_get_running_partition();
-    return s0 && s1 && run && (run->address == s0->address || run->address == s1->address);
+    return s0 && s1 && run && s0->address == SLOT0_ADDR && s0->size == SLOT0_SIZE && s1->address == SLOT1_ADDR &&
+           s1->size == SLOT1_SIZE && (run->address == s0->address || run->address == s1->address);
 }
 
 static void do_check(void)

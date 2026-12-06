@@ -2,6 +2,7 @@
 # Explicit offsets: nvs, storage and coredump stay where the single-app
 # layout had them, so settings and the channel list survive the move to OTA.
 nvs,      data, nvs,      0x9000,   0x6000,
+# main/ota.c checks ota_0 and ota_1 are exactly where and as big as here.
 # Which app slot boots. Blank (0xFF) selects ota_0.
 otadata,  data, ota,      0xF000,   0x2000,
 ota_0,    app,  ota_0,    0x20000,  0x5F0000,
