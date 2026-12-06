@@ -7,6 +7,7 @@
 // from a third button there, which lights up when something new arrives.
 
 #include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,11 @@ static lv_timer_t *s_timer;
 // The activity log is several KB: keep it and its working copy off the LVGL
 // task's stack and out of internal RAM.
 static char *s_log_cache, *s_log_buf;
+#if ZELLO_LOW_MEMORY
+// Without PSRAM the label shows s_log_buf in place (no copy of its own, and no
+// s_log_cache): the log's line count says when it has changed.
+static size_t s_log_seen = SIZE_MAX;
+#endif
 static char s_status_cache[160];
 
 // ---- header ----------------------------------------------------------------
@@ -457,10 +463,22 @@ static void refresh(lv_timer_t *t)
     }
 
     if (!s_log_buf) return;
+#if ZELLO_LOW_MEMORY
+    size_t log_count = zello_log_count();
+    if (log_count != s_log_seen) {
+        s_log_seen = log_count;
+        zello_get_log(s_log_buf, ZELLO_LOG_MAX);
+        if (s_log_buf[0]) {
+            lv_label_set_text_static(s_log, s_log_buf);
+        } else {
+            lv_label_set_text(s_log, "Channel activity shows up here.");
+        }
+#else
     zello_get_log(s_log_buf, ZELLO_LOG_MAX);
     if (strcmp(s_log_buf, s_log_cache)) {
         strlcpy(s_log_cache, s_log_buf, ZELLO_LOG_MAX);
         lv_label_set_text(s_log, s_log_buf[0] ? s_log_buf : "Channel activity shows up here.");
+#endif
         // Keep the newest line in view.
         lv_obj_scroll_to_y(lv_obj_get_parent(s_log), LV_COORD_MAX, LV_ANIM_OFF);
 #if UI_CHAT_SCREEN_BUILT
@@ -497,6 +515,9 @@ static void meter_create(lv_obj_t *parent)
 void ui_home_show(void)
 {
     if (!s_scr) {
+#if ZELLO_LOW_MEMORY
+        s_log_buf = calloc(1, ZELLO_LOG_MAX);
+#else
         s_log_cache = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_LARGE);
         s_log_buf = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_LARGE);
         if (!s_log_cache || !s_log_buf) {
@@ -505,6 +526,7 @@ void ui_home_show(void)
             s_log_cache = calloc(1, ZELLO_LOG_MAX);
             s_log_buf = calloc(1, ZELLO_LOG_MAX);
         }
+#endif
         lv_obj_t *col = ui_screen_create(&s_scr, &s_kb);
         lv_obj_remove_flag(col, LV_OBJ_FLAG_SCROLLABLE);
 

@@ -12,6 +12,7 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "mem_caps.h"
 #include "audio.h"
 #include "board.h"
 #include "channel_list.h"
@@ -31,6 +32,36 @@
 
 static const char *TAG = "main";
 
+static void log_internal_ram(const char *when)
+{
+    ESP_LOGI(TAG, "internal RAM %s: %u free, %u largest block, %u lowest", when,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+}
+
+static void audio_start(void)
+{
+    ESP_ERROR_CHECK(audio_init(zello_mic_frame));
+    audio_set_volume(g_settings.volume);
+    audio_set_mic_gain(g_settings.mic_gain);
+
+    ESP_ERROR_CHECK(zello_init());
+}
+
+static esp_err_t wifi_init(void)
+{
+    // Wi-Fi needs a good slice of internal RAM, and on the T-Deck and the
+    // Cardputer-Adv that is what runs short; say how much is left when it starts.
+    log_internal_ram("before Wi-Fi");
+    // A radio that will not start (e.g. C6 slave firmware too old for the
+    // host's ESP-Hosted) must not boot-loop the device: keep the UI and the
+    // console up so the problem can be seen.
+    esp_err_t err = net_wifi_init();
+    if (err != ESP_OK) ESP_LOGE(TAG, "Wi-Fi unavailable: %s", esp_err_to_name(err));
+    return err;
+}
+
 void app_main(void)
 {
     crash_report_init();
@@ -46,22 +77,16 @@ void app_main(void)
 #endif
     if (channel_list_init() != ESP_OK) ESP_LOGE(TAG, "channel list storage unavailable");
 
-    ESP_ERROR_CHECK(audio_init(zello_mic_frame));
-    audio_set_volume(g_settings.volume);
-    audio_set_mic_gain(g_settings.mic_gain);
-
-    ESP_ERROR_CHECK(zello_init());
-
-    // Wi-Fi needs a good slice of internal RAM, and on the T-Deck that is what
-    // runs short; say how much is left when it starts.
-    ESP_LOGI(TAG, "internal RAM before Wi-Fi: %u free, %u largest block",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    // A radio that will not start (e.g. C6 slave firmware too old for the
-    // host's ESP-Hosted) must not boot-loop the device: keep the UI and the
-    // console up so the problem can be seen.
-    esp_err_t net_err = net_wifi_init();
-    if (net_err != ESP_OK) ESP_LOGE(TAG, "Wi-Fi unavailable: %s", esp_err_to_name(net_err));
+#if ZELLO_LOW_MEMORY
+    // Without PSRAM, Wi-Fi starts first, while the internal RAM is still
+    // untouched by the audio and codec buffers: with them allocated first its
+    // driver ran out at init.
+    esp_err_t net_err = wifi_init();
+    audio_start();
+#else
+    audio_start();
+    esp_err_t net_err = wifi_init();
+#endif
     crash_report_start();
     if (net_err == ESP_OK && g_settings.wifi_ssid[0]) {
         esp_err_t wifi_err = net_wifi_connect(g_settings.wifi_ssid, g_settings.wifi_pass);
@@ -83,6 +108,7 @@ void app_main(void)
         ESP_LOGW(TAG, "no Zello account configured: open the web config, or use 'set username <name>'");
     }
     console_start();
+    log_internal_ram("after start");
 
     // The console and UI run in their own tasks. Keep waiting for a slow AP
     // here rather than allocating another task or abandoning boot login.

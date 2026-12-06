@@ -193,6 +193,14 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HAVE_LRINTF
     PACKAGE_VERSION=\"1.4\")
 
+# Without PSRAM (Cardputer-Adv), drop the float API: the encoder then carries
+# no tonality-analysis state, ~14 KB less internal RAM. The fixed-point build
+# only runs that analysis at complexity 10, and we encode at 5, so the audio
+# is bit-for-bit the same.
+if(CONFIG_ZELLO_LOW_MEMORY)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE DISABLE_FLOAT_API)
+endif()
+
 # Upstream is not warning-clean under ESP-IDF's flags, and it is vendored code:
 # don't let its warnings bury ours.
 target_compile_options(${COMPONENT_LIB} PRIVATE

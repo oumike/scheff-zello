@@ -437,6 +437,8 @@ int main(void) {
             "esp_err.h": "#pragma once\ntypedef int esp_err_t;\n#define ESP_OK 0\n#define ESP_FAIL -1\n#define ESP_ERR_NO_MEM -2\n",
             "esp_check.h": "#define ESP_RETURN_ON_FALSE(v,e,...) do {if(!(v)) return (e);} while(0)\n",
             "esp_log.h": "#define ESP_LOGI(...) ((void)0)\n",
+            "sdkconfig.h": "#pragma once\n",
+            "esp_heap_caps.h": "#pragma once\n",
             "freertos/FreeRTOS.h": "#pragma once\n#define portMAX_DELAY 0\n",
             "freertos/semphr.h": (
                 "#pragma once\n#include <pthread.h>\n#include <stdlib.h>\n"

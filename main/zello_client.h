@@ -97,6 +97,9 @@ void zello_get_log(char *out, size_t size);
 // new one.
 size_t zello_get_recent_log(char *out, size_t size, size_t lines);
 
+// How many lines were ever logged, without copying any.
+size_t zello_log_count(void);
+
 // Registers a callback run whenever the status or the log changes, so the UI
 // can redraw without polling hard. Called from the client's own tasks.
 void zello_set_changed_cb(void (*cb)(void));

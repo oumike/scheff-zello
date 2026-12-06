@@ -129,7 +129,10 @@ implemented; it has not yet been through a long soak test on hardware.
   PSRAM everything shares the S3's internal RAM, so the build trims to fit:
   the receive buffer is shorter (0.5 s rather than 2 s), at most **48 saved
   channels** (a longer import or backup is refused), half the channel-activity
-  history, one task for both Opus encoding and decoding, and TLS frees its
+  history, one task for both Opus encoding and decoding, which also share one
+  block of memory (Zello is half duplex, so audio that overlaps your own
+  transmission is not played), a single smaller display buffer, a leaner
+  Wi-Fi driver that starts before the audio, and TLS frees its
   buffers between records. The daily update check waits until there is
   internal RAM to spare, the web config serves three connections at a time,
   and `status` on the serial console shows the free internal RAM. The

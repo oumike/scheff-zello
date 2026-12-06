@@ -935,7 +935,9 @@ bool display_test_pattern(void)
 // exchange plus a mirrored x), colours inverted, and the 240x135 window
 // offset into the controller's 320x240 RAM. No touch: the keyboard drives the UI.
 #define LCD_SPI_HZ         (40 * 1000 * 1000)
-#define DRAW_BUF_LINES     16
+// A tenth of the screen, single-buffered: no PSRAM, and Wi-Fi and TLS need
+// the internal RAM more than the UI needs overlapped SPI transfers.
+#define DRAW_BUF_LINES     ((DISPLAY_V_RES + 9) / 10)
 #define BRIGHTNESS_DEFAULT 180
 
 #define BL_TIMER    LEDC_TIMER_0
@@ -1008,16 +1010,16 @@ esp_err_t display_init(void)
     ESP_RETURN_ON_ERROR(panel_init(), TAG, "panel");
 
     lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
-    port_cfg.task_stack = 8192;
+    // As scheff-echolink's Cardputer-Adv port, which runs its UI in 6 KB.
+    port_cfg.task_stack = 6144;
     ESP_RETURN_ON_ERROR(lvgl_port_init(&port_cfg), TAG, "lvgl port");
 
     const lvgl_port_display_cfg_t disp_cfg = {
         .io_handle = s_io,
         .panel_handle = s_panel,
-        // Partial rendering into two small internal DMA buffers: one is sent
-        // over SPI while LVGL draws into the other.
+        // Partial rendering into one small internal DMA buffer (6.5 KB).
         .buffer_size = DISPLAY_H_RES * DRAW_BUF_LINES,
-        .double_buffer = true,
+        .double_buffer = false,
         .hres = DISPLAY_H_RES,
         .vres = DISPLAY_V_RES,
         .color_format = LV_COLOR_FORMAT_RGB565,

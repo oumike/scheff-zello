@@ -34,9 +34,11 @@ static const char *TAG = "zello";
 // a talker using a longer frame or a much higher bitrate.
 #define PACKET_MAX      1024
 #define TX_QUEUE_DEPTH  4
-// 720 ms of packets; 480 ms without PSRAM, where every slot is internal RAM.
+// 720 ms of packets. Without PSRAM every slot is internal RAM, and the codec
+// task (priority 18) empties the queue into the 0.5 s playback buffer as soon
+// as the WebSocket task (6) fills it, so 4 slots ride out any burst.
 #if ZELLO_LOW_MEMORY
-#define RX_QUEUE_DEPTH  8
+#define RX_QUEUE_DEPTH  4
 #else
 #define RX_QUEUE_DEPTH  12
 #endif
@@ -181,6 +183,14 @@ void zello_get_log(char *out, size_t size)
         strlcat(out, s_log[i % LOG_LINES], size);
     }
     unlock();
+}
+
+size_t zello_log_count(void)
+{
+    lock();
+    size_t count = s_log_count;
+    unlock();
+    return count;
 }
 
 size_t zello_get_recent_log(char *out, size_t size, size_t lines)
@@ -510,7 +520,13 @@ static void codec_task(void *arg)
                 busy = true;
             }
             if (xQueueReceive(s_rx_q, rx, 0) == pdTRUE) {
-                rx_packet(rx, pcm, &stack_low);
+                // The encoder and decoder share their memory (opus_codec.c):
+                // audio that overlaps our own transmission is dropped rather
+                // than restarting the encoder for every packet.
+                lock();
+                bool talking = s_status.ptt && s_tx_stream;
+                unlock();
+                if (!talking) rx_packet(rx, pcm, &stack_low);
                 busy = true;
             }
         }
