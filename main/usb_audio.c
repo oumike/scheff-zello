@@ -27,7 +27,7 @@ typedef struct {
 } stream_t;
 
 typedef struct {
-    enum { EV_CONNECT, EV_DISCONNECT } type;
+    enum { EV_CONNECT, EV_DISCONNECT, EV_VOLUME } type;
     uint8_t addr, iface;
     uac_host_stream_t stream;
     uac_host_device_handle_t h;
@@ -35,7 +35,8 @@ typedef struct {
 
 static stream_t s_rx, s_tx;
 static QueueHandle_t s_events;
-static int8_t s_volume = 100;
+static volatile int8_t s_volume = 100;
+static volatile bool s_volume_queued;
 // One frame at the adapter's rate and channel count, per direction: the mic
 // and playback tasks run at the same time.
 static int16_t *s_rx_buf, *s_tx_buf;
@@ -368,8 +369,9 @@ static void apply_volume(void)
     if (!s_tx.ready) return;
     xSemaphoreTake(s_tx.lock, portMAX_DELAY);
     if (s_tx.ready) {
-        uac_host_device_set_mute(s_tx.h, s_volume == 0);
-        if (s_volume > 0) uac_host_device_set_volume(s_tx.h, s_volume);
+        const int volume = s_volume;
+        uac_host_device_set_mute(s_tx.h, volume == 0);
+        if (volume > 0) uac_host_device_set_volume(s_tx.h, volume);
     }
     xSemaphoreGive(s_tx.lock);
 }
@@ -439,8 +441,14 @@ static void manager_task(void *arg)
     event_t e;
     for (;;) {
         if (!xQueueReceive(s_events, &e, portMAX_DELAY)) continue;
-        if (e.type == EV_CONNECT) connect(&e);
-        else disconnect(e.h);
+        if (e.type == EV_CONNECT) {
+            connect(&e);
+        } else if (e.type == EV_VOLUME) {
+            s_volume_queued = false;
+            apply_volume();
+        } else {
+            disconnect(e.h);
+        }
     }
 }
 
@@ -560,8 +568,14 @@ bool usb_audio_write(const int16_t *frame)
     return ok;
 }
 
+// Callers include the LVGL task (the volume slider): the USB control requests
+// can each block for seconds on a slow adapter, so they run on the manager
+// task, and a drag's many steps collapse into one request for the latest.
 void usb_audio_set_volume(int percent)
 {
     s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
-    apply_volume();
+    if (!s_events || s_volume_queued) return;
+    s_volume_queued = true;
+    event_t e = {.type = EV_VOLUME};
+    if (xQueueSend(s_events, &e, 0) != pdTRUE) s_volume_queued = false;
 }
