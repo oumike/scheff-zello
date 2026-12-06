@@ -427,6 +427,10 @@ static void refresh(lv_timer_t *t)
         strlcpy(s_status_cache, text, sizeof(s_status_cache));
         lv_label_set_text(s_status, text);
         lv_obj_set_style_text_color(s_status, ui_zello_color(&st), 0);
+        if (!UI_HOME_STATUS_ONLINE) {
+            if (st.state == ZELLO_ONLINE && net_wifi_has_ip()) lv_obj_add_flag(s_status, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(s_status, LV_OBJ_FLAG_HIDDEN);
+        }
     }
     ui_web_hint_update(s_web);
 

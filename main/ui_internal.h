@@ -88,6 +88,9 @@
 // Too short for the activity log and message line beside the talk controls:
 // they get a Chat screen of their own, as on the CardputerZero's LCD.
 #define UI_CHAT_SCREEN  1
+// Home has no room for "In <channel> - N listening": the header names the
+// channel, so the status line shows only while not signed in.
+#define UI_HOME_STATUS_ONLINE 0
 
 #elif CONFIG_ZELLO_BOARD_TANMATSU
 
@@ -225,6 +228,9 @@
 // A desktop window: the CardputerZero app's or the simulator's.
 #ifndef UI_DESKTOP
 #define UI_DESKTOP 0
+#endif
+#ifndef UI_HOME_STATUS_ONLINE
+#define UI_HOME_STATUS_ONLINE 1
 #endif
 #ifndef UI_HOME_HEADER_FONT
 #define UI_HOME_HEADER_FONT UI_FONT
