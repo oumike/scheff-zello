@@ -22,6 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
+#include "sdkconfig.h"
 
 typedef enum {
     ZELLO_OFFLINE,     // no socket, and not trying
@@ -82,8 +83,13 @@ esp_err_t zello_send_text(const char *text);
 
 // The recent channel activity (joins, talkers, text messages, errors) as
 // newline-separated lines, oldest first. A buffer of ZELLO_LOG_MAX holds all
-// of it.
+// of it. Half as much (and half the lines) without PSRAM, where the client
+// and the home screen's two copies all come out of internal RAM.
+#if CONFIG_ZELLO_LOW_MEMORY
+#define ZELLO_LOG_MAX 4096
+#else
 #define ZELLO_LOG_MAX 8192
+#endif
 void zello_get_log(char *out, size_t size);
 
 // The last `lines` lines of that log, oldest first, newline-separated.

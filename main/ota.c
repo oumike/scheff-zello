@@ -20,6 +20,7 @@
 #include "esp_timer.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/sha256.h"
+#include "mem_caps.h"
 #include "net_wifi.h"
 #include "ota_logic.h"
 #include "ota_signing_pubkey.h"
@@ -50,6 +51,29 @@ static const char *TAG = "ota";
 #define VALID_AFTER_MS 30000
 #define CHUNK 4096
 #define SIG_MAX 128  // a DER ECDSA P-256 signature is at most 72 bytes
+
+#if ZELLO_LOW_MEMORY
+// Without PSRAM a check's 12 KB stack and its TLS session come out of the
+// internal RAM the Zello connection also needs: the daily check waits until
+// there is room rather than fail with no socket or no memory.
+#define CHECK_MIN_FREE  (48 * 1024)
+#define CHECK_MIN_BLOCK (24 * 1024)
+#define CHECK_RETRY_MS  (60 * 1000)
+
+static bool check_has_room(void)
+{
+    static bool s_logged;
+    size_t free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    bool room = free >= CHECK_MIN_FREE && block >= CHECK_MIN_BLOCK;
+    if (!room && !s_logged) {
+        ESP_LOGW(TAG, "update check waiting for internal RAM (%u free, %u largest block)", (unsigned)free,
+                 (unsigned)block);
+    }
+    s_logged = !room;
+    return room;
+}
+#endif
 
 static SemaphoreHandle_t s_mtx;
 static ota_status_t s_st;
@@ -395,6 +419,12 @@ static void scheduler(void *arg)
         if (up && !was_up) next_check_ms = now + FIRST_CHECK_DELAY_MS;
         was_up = up;
         if (!up || !next_check_ms || now < next_check_ms) continue;
+#if ZELLO_LOW_MEMORY
+        if (!check_has_room()) {
+            next_check_ms = now + CHECK_RETRY_MS;
+            continue;
+        }
+#endif
         next_check_ms = now + CHECK_INTERVAL_MS;
         begin(false);
     }

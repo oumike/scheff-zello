@@ -52,6 +52,14 @@ menu "Zello Client"
         default 1 if ZELLO_BOARD_TAB5
         default 0
 
+    # On boards without PSRAM (the Cardputer-Adv): everything shares the
+    # S3's internal RAM, so lists, logs, queues and codec tasks are trimmed
+    # (see main/mem_caps.h). PSRAM boards build exactly as before.
+    config ZELLO_LOW_MEMORY
+        bool
+        default y if !SPIRAM
+        default n
+
     choice ZELLO_NETWORK
         prompt "Zello network"
         default ZELLO_NETWORK_CONSUMER

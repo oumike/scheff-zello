@@ -1482,6 +1482,9 @@ esp_err_t web_config_start(void)
     cfg.max_uri_handlers = 28;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 6144;
+#if ZELLO_LOW_MEMORY
+    cfg.max_open_sockets = 3;  // each open connection costs internal RAM
+#endif
     e = httpd_start(&s_httpd, &cfg);
     if (e != ESP_OK) {
         ESP_LOGE(TAG, "httpd start: %s", esp_err_to_name(e));

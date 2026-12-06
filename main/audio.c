@@ -13,6 +13,7 @@
 #include "esp_codec_dev_defaults.h"
 #include "esp_log.h"
 #include "board.h"
+#include "mem_caps.h"
 
 static const char *TAG = "audio";
 
@@ -684,24 +685,40 @@ void audio_set_volume(int percent)
 #define BEEP_RAMP  160      // samples of fade in and out, so it doesn't click
 #define BEEP_PEAK  8000     // about -12 dBFS, near a typical voice level
 
+static int16_t beep_sample(int i, int n)
+{
+    float env = 1.0f;
+    if (i < BEEP_RAMP) env = (float)i / BEEP_RAMP;
+    if (n - i < BEEP_RAMP) env = (float)(n - i) / BEEP_RAMP;
+    return (int16_t)(BEEP_PEAK * env * sinf(2.0f * (float)M_PI * BEEP_HZ * i / AUDIO_RATE));
+}
+
 void audio_beep(void)
 {
     // Voice playing is left alone; an earlier beep still sounding is replaced.
     static TickType_t s_beep_end;
     if (!s_play || (s_playing && (int32_t)(xTaskGetTickCount() - s_beep_end) > 0)) return;
     enum { N = AUDIO_RATE * BEEP_MS / 1000 };
+#if ZELLO_LOW_MEMORY
+    // No 4.8 KB table in internal RAM: work the tone out a piece at a time.
+    enum { PIECE = 240 };
+    int16_t piece[PIECE];
+    // Replaces any beep still queued from a previous step.
+    xStreamBufferReset(s_play);
+    for (int at = 0; at < N; at += PIECE) {
+        int n = N - at < PIECE ? N - at : PIECE;
+        for (int i = 0; i < n; i++) piece[i] = beep_sample(at + i, N);
+        xStreamBufferSend(s_play, piece, n * sizeof(int16_t), 0);
+    }
+#else
     static int16_t s_tone[N];
     if (!s_tone[1]) {
-        for (int i = 0; i < N; i++) {
-            float env = 1.0f;
-            if (i < BEEP_RAMP) env = (float)i / BEEP_RAMP;
-            if (N - i < BEEP_RAMP) env = (float)(N - i) / BEEP_RAMP;
-            s_tone[i] = (int16_t)(BEEP_PEAK * env * sinf(2.0f * (float)M_PI * BEEP_HZ * i / AUDIO_RATE));
-        }
+        for (int i = 0; i < N; i++) s_tone[i] = beep_sample(i, N);
     }
     // Replaces any beep still queued from a previous step.
     xStreamBufferReset(s_play);
     xStreamBufferSend(s_play, s_tone, sizeof(s_tone), 0);
+#endif
     s_beep_end = xTaskGetTickCount() + pdMS_TO_TICKS(BEEP_MS + 2 * AUDIO_FRAME_MS);
 }
 

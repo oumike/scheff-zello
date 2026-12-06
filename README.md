@@ -126,8 +126,13 @@ implemented; it has not yet been through a long soak test on hardware.
 ### M5Stack Cardputer-Adv
 
 - ESP32-S3 with **8 MB flash and no PSRAM**, using the S3's own Wi-Fi. Without
-  PSRAM everything shares the S3's internal RAM: the receive buffer is shorter
-  (0.5 s rather than 2 s) and TLS frees its buffers between records. The
+  PSRAM everything shares the S3's internal RAM, so the build trims to fit:
+  the receive buffer is shorter (0.5 s rather than 2 s), at most **48 saved
+  channels** (a longer import or backup is refused), half the channel-activity
+  history, one task for both Opus encoding and decoding, and TLS frees its
+  buffers between records. The daily update check waits until there is
+  internal RAM to spare, the web config serves three connections at a time,
+  and `status` on the serial console shows the free internal RAM. The
   partition table is `partitions_8mb.csv`: the same partitions, smaller.
 - The 240x135 LCD in landscape above the Cardputer keyboard, with the
   CardputerZero's keys: **hold Space** to talk on the home screen (or tap to

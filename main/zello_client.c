@@ -34,7 +34,12 @@ static const char *TAG = "zello";
 // a talker using a longer frame or a much higher bitrate.
 #define PACKET_MAX      1024
 #define TX_QUEUE_DEPTH  4
+// 720 ms of packets; 480 ms without PSRAM, where every slot is internal RAM.
+#if ZELLO_LOW_MEMORY
+#define RX_QUEUE_DEPTH  8
+#else
 #define RX_QUEUE_DEPTH  12
+#endif
 
 // Decoded audio can be up to 120 ms per packet.
 #define DECODE_MAX      (AUDIO_RATE / 1000 * 120)
@@ -51,6 +56,8 @@ static const char *TAG = "zello";
 // Both come out of internal RAM, which TLS also needs.
 #define TX_TASK_STACK   32768
 #define RX_TASK_STACK   16384
+// Without PSRAM one task does both (see codec_task) on the encoder's stack.
+#define CODEC_TASK_STACK TX_TASK_STACK
 // A write that can't finish in time makes the client abort the whole
 // connection, not just drop the packet, so this has to ride out a Wi-Fi stall.
 #define SEND_TIMEOUT_MS 3000
@@ -65,7 +72,11 @@ static const char *TAG = "zello";
 
 // A line holds a whole text message: a 64-character sender and up to 256
 // characters of text (what the web config sends), with room for UTF-8.
+#if ZELLO_LOW_MEMORY
+#define LOG_LINES    12
+#else
 #define LOG_LINES    24
+#endif
 #define LOG_LINE_MAX 340
 _Static_assert(LOG_LINES * LOG_LINE_MAX <= ZELLO_LOG_MAX, "ZELLO_LOG_MAX too small");
 
@@ -100,6 +111,7 @@ static int64_t s_last_rx_us;
 static volatile bool s_ptt_wanted;
 static volatile bool s_want_connect;
 static volatile bool s_stop_requested;  // auth failure: the worker closes the socket
+static void codec_wake(void);  // after queueing audio for the codec task(s)
 static bool s_auto_connect_allowed = true;  // guarded by s_conn_lock
 
 static char (*s_log)[LOG_LINE_MAX];  // LOG_LINES lines, in PSRAM
@@ -378,7 +390,7 @@ void zello_mic_frame(const int16_t *pcm, size_t samples)
     if (!live) return;
     // Never block the capture task: a frame we can't queue is a frame the
     // network is too far behind to use anyway.
-    xQueueSend(s_tx_q, pcm, 0);
+    if (xQueueSend(s_tx_q, pcm, 0) == pdTRUE) codec_wake();
 }
 
 // Logs each new low in a codec task's stack headroom, so the margin above
@@ -392,6 +404,131 @@ static void log_stack_low(UBaseType_t *low)
     }
 }
 
+// Encodes one captured frame and sends it, if the stream is still ours.
+static void tx_frame(const tx_frame_t *frame, uint8_t *packet, UBaseType_t *stack_low)
+{
+    lock();
+    uint32_t stream = s_status.ptt ? s_tx_stream : 0;
+    uint32_t id = s_tx_packet;
+    if (stream) s_tx_packet++;
+    unlock();
+    if (!stream) return;  // released while this frame was queued
+
+    int len = opus_codec_encode(frame->pcm, packet + PKT_HEADER_LEN, PACKET_MAX);
+    log_stack_low(stack_low);
+    if (len <= 0) {
+        ESP_LOGW(TAG, "encode failed (%d)", len);
+        return;
+    }
+    packet[0] = PKT_TYPE_AUDIO;
+    packet[1] = stream >> 24; packet[2] = stream >> 16; packet[3] = stream >> 8; packet[4] = stream;
+    packet[5] = id >> 24; packet[6] = id >> 16; packet[7] = id >> 8; packet[8] = id;
+
+    if (!ws_send(false, (const char *)packet, PKT_HEADER_LEN + len)) {
+        ESP_LOGW(TAG, "dropped a voice packet");
+        return;
+    }
+    lock();
+    s_status.tx_packets++;
+    unlock();
+}
+
+// ---- receive ---------------------------------------------------------------
+
+static void rx_packet(const rx_packet_t *packet, int16_t *pcm, UBaseType_t *stack_low)
+{
+    int samples = opus_codec_decode(packet->data, packet->len, pcm, DECODE_MAX);
+    log_stack_low(stack_low);
+    if (samples > 0) {
+        audio_play_push(pcm, samples);
+    } else {
+        ESP_LOGW(TAG, "decode failed (%d)", samples);
+    }
+}
+
+// Times out a talker who stopped without saying so and a start_stream that was
+// never answered, and closes a rejected session.
+static void rx_tick(void)
+{
+    int64_t now = esp_timer_get_time();
+    bool changed = false;
+    lock();
+    if (s_status.receiving && now - s_last_rx_us > RX_IDLE_TIMEOUT_MS * 1000) {
+        s_status.receiving = false;
+        s_status.talker[0] = 0;
+        s_rx_stream = 0;
+        changed = true;
+    }
+    bool timed_out = s_status.starting && now - s_stream_start_us > STREAM_START_TIMEOUT_MS * 1000;
+    if (timed_out) {
+        s_status.starting = false;
+        changed = true;
+    }
+    unlock();
+    if (timed_out) log_add("The channel didn't answer the transmit request.");
+    if (changed) notify();
+
+    if (s_stop_requested) {
+        s_stop_requested = false;
+        xSemaphoreTake(s_conn_lock, portMAX_DELAY);
+        if (s_ws) esp_websocket_client_stop(s_ws);
+        xSemaphoreGive(s_conn_lock);
+    }
+}
+
+#if ZELLO_LOW_MEMORY
+
+// One task encodes and decodes: libopus's stack is the biggest single use of
+// internal RAM here, and Zello is half duplex, so a second one buys nothing.
+// The queue producers wake it with a task notification.
+static TaskHandle_t s_codec_task;
+
+static void codec_wake(void)
+{
+    if (s_codec_task) xTaskNotifyGive(s_codec_task);
+}
+
+static void codec_task(void *arg)
+{
+    tx_frame_t *frame = malloc(sizeof(*frame));
+    uint8_t *packet = malloc(PKT_HEADER_LEN + PACKET_MAX);
+    rx_packet_t *rx = malloc(sizeof(*rx));
+    int16_t *pcm = malloc(DECODE_MAX * sizeof(int16_t));
+    UBaseType_t stack_low = CODEC_TASK_STACK;
+    if (!frame || !packet || !rx || !pcm) {
+        ESP_LOGE(TAG, "no memory for the audio path");
+        vTaskDelete(NULL);
+    }
+    TickType_t last_tick = xTaskGetTickCount();
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TICK_MS));
+        bool busy = true;
+        while (busy) {
+            busy = false;
+            if (xQueueReceive(s_tx_q, frame, 0) == pdTRUE) {
+                tx_frame(frame, packet, &stack_low);
+                busy = true;
+            }
+            if (xQueueReceive(s_rx_q, rx, 0) == pdTRUE) {
+                rx_packet(rx, pcm, &stack_low);
+                busy = true;
+            }
+        }
+        // By the clock rather than on idle: transmit frames keep coming while
+        // a start_stream goes unanswered.
+        if (xTaskGetTickCount() - last_tick >= pdMS_TO_TICKS(TICK_MS)) {
+            last_tick = xTaskGetTickCount();
+            rx_tick();
+        }
+    }
+}
+
+#else
+
+static void codec_wake(void)
+{
+}
+
 static void tx_task(void *arg)
 {
     tx_frame_t *frame = malloc(sizeof(*frame));
@@ -403,35 +540,9 @@ static void tx_task(void *arg)
     }
     for (;;) {
         if (xQueueReceive(s_tx_q, frame, portMAX_DELAY) != pdTRUE) continue;
-
-        lock();
-        uint32_t stream = s_status.ptt ? s_tx_stream : 0;
-        uint32_t id = s_tx_packet;
-        if (stream) s_tx_packet++;
-        unlock();
-        if (!stream) continue;  // released while this frame was queued
-
-        int len = opus_codec_encode(frame->pcm, packet + PKT_HEADER_LEN, PACKET_MAX);
-        log_stack_low(&stack_low);
-        if (len <= 0) {
-            ESP_LOGW(TAG, "encode failed (%d)", len);
-            continue;
-        }
-        packet[0] = PKT_TYPE_AUDIO;
-        packet[1] = stream >> 24; packet[2] = stream >> 16; packet[3] = stream >> 8; packet[4] = stream;
-        packet[5] = id >> 24; packet[6] = id >> 16; packet[7] = id >> 8; packet[8] = id;
-
-        if (!ws_send(false, (const char *)packet, PKT_HEADER_LEN + len)) {
-            ESP_LOGW(TAG, "dropped a voice packet");
-            continue;
-        }
-        lock();
-        s_status.tx_packets++;
-        unlock();
+        tx_frame(frame, packet, &stack_low);
     }
 }
-
-// ---- receive ---------------------------------------------------------------
 
 static void rx_task(void *arg)
 {
@@ -444,44 +555,14 @@ static void rx_task(void *arg)
     }
     for (;;) {
         if (xQueueReceive(s_rx_q, packet, pdMS_TO_TICKS(TICK_MS)) == pdTRUE) {
-            int samples = opus_codec_decode(packet->data, packet->len, pcm, DECODE_MAX);
-            log_stack_low(&stack_low);
-            if (samples > 0) {
-                audio_play_push(pcm, samples);
-            } else {
-                ESP_LOGW(TAG, "decode failed (%d)", samples);
-            }
+            rx_packet(packet, pcm, &stack_low);
             continue;
         }
-
-        // Idle tick: time out a talker who stopped without saying so, a
-        // start_stream that was never answered, and close a rejected session.
-        int64_t now = esp_timer_get_time();
-        bool changed = false;
-        lock();
-        if (s_status.receiving && now - s_last_rx_us > RX_IDLE_TIMEOUT_MS * 1000) {
-            s_status.receiving = false;
-            s_status.talker[0] = 0;
-            s_rx_stream = 0;
-            changed = true;
-        }
-        bool timed_out = s_status.starting && now - s_stream_start_us > STREAM_START_TIMEOUT_MS * 1000;
-        if (timed_out) {
-            s_status.starting = false;
-            changed = true;
-        }
-        unlock();
-        if (timed_out) log_add("The channel didn't answer the transmit request.");
-        if (changed) notify();
-
-        if (s_stop_requested) {
-            s_stop_requested = false;
-            xSemaphoreTake(s_conn_lock, portMAX_DELAY);
-            if (s_ws) esp_websocket_client_stop(s_ws);
-            xSemaphoreGive(s_conn_lock);
-        }
+        rx_tick();
     }
 }
+
+#endif
 
 // ---- incoming messages -----------------------------------------------------
 
@@ -715,7 +796,11 @@ static void handle_binary(const uint8_t *data, size_t len)
     static rx_packet_t packet;  // only ever touched on the WebSocket task
     packet.len = payload;
     memcpy(packet.data, data + PKT_HEADER_LEN, payload);
-    if (xQueueSend(s_rx_q, &packet, 0) != pdTRUE) ESP_LOGW(TAG, "receive queue full, dropping a packet");
+    if (xQueueSend(s_rx_q, &packet, 0) == pdTRUE) {
+        codec_wake();
+    } else {
+        ESP_LOGW(TAG, "receive queue full, dropping a packet");
+    }
 }
 
 // Why the socket went away, for the log and the disconnect reports.
@@ -863,6 +948,10 @@ esp_err_t zello_init(void)
 #if CONFIG_IDF_TARGET_ESP32S3 && CONFIG_SPIRAM
     if (xTaskCreateWithCaps(tx_task, "zello_tx", TX_TASK_STACK, NULL, 18, NULL, MALLOC_CAP_SPIRAM) != pdPASS ||
         xTaskCreateWithCaps(rx_task, "zello_rx", RX_TASK_STACK, NULL, 17, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+#elif ZELLO_LOW_MEMORY
+    if (xTaskCreate(codec_task, "zello_codec", CODEC_TASK_STACK, NULL, 18, &s_codec_task) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
 #else

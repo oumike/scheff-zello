@@ -27,7 +27,14 @@
 #else
 #define CHANNEL_LIST_PATH "/data/zello-channels.xml"
 #endif
+// Without PSRAM the list, the channel screen's copy and each web or console
+// request's copy all live in internal RAM, so fewer channels are kept (and a
+// longer import or backup is refused, as any over-long list is).
+#if CONFIG_ZELLO_LOW_MEMORY
+#define CHANNEL_LIST_MAX  48
+#else
 #define CHANNEL_LIST_MAX  128
+#endif
 
 typedef struct {
     char name[65];

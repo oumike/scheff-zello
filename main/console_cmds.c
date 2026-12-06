@@ -5,6 +5,7 @@
 #include <string.h>
 #include <strings.h>
 #include "esp_console.h"
+#include "esp_heap_caps.h"
 #include "audio.h"
 #include "display.h"
 #include "channel_list.h"
@@ -45,6 +46,10 @@ static int cmd_status(int argc, char **argv)
            st.ptt ? "TX" : st.receiving ? "RX" : "--", (unsigned long)st.rx_packets, (unsigned long)st.tx_packets);
     if (st.error[0]) printf("Last error: %s\n", st.error);
     printf("Saved channels: %u\n", (unsigned)channel_list_count());
+    printf("Internal RAM: %u free, %u largest block, %u lowest\n",
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
     return 0;
 }
 

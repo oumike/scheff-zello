@@ -39,3 +39,12 @@ idf_component_register(
                   esp_http_server esp_websocket_client esp-tls mbedtls json sdmmc
                   espcoredump esp_partition esp_app_format esp_timer
                   esp_http_client app_update ${board_requires})
+
+# Without PSRAM (the Cardputer-Adv) LVGL can run out of internal RAM, and its
+# default assert handler then spins in while(1). lvgl_assert/lv_assert_abort.h
+# makes it abort instead; sdkconfig.pio.cardputer-adv.defaults names it as
+# LV_ASSERT_HANDLER_INCLUDE, and LVGL and its users find it here.
+if(CONFIG_ZELLO_LOW_MEMORY)
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_include_directories(${lvgl_lib} PUBLIC "${CMAKE_CURRENT_LIST_DIR}/lvgl_assert")
+endif()

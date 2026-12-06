@@ -14,7 +14,17 @@ CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC=y
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
 CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
+# The Zello socket stays open: don't hold the server's certificate (~4 KB)
+# for its lifetime once the handshake has checked it.
+# CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE is not set
 CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
 CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
 CONFIG_ESP_WIFI_RX_BA_WIN=6
+
+# LVGL: a smaller scratch buffer for layers (opacity, transforms), drawn in
+# more strips; and an assert (LVGL out of memory, say) aborts with a backtrace
+# and a crash report instead of spinning in while(1) until the task watchdog
+# complains forever (main/lvgl_assert/lv_assert_abort.h).
+CONFIG_LV_DRAW_LAYER_SIMPLE_BUF_SIZE=8192
+CONFIG_LV_ASSERT_HANDLER_INCLUDE="lv_assert_abort.h"
