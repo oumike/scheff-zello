@@ -644,6 +644,23 @@ bool input_keys_talk_active(void)
     return s_talk_active;
 }
 
+// Focus on the last control scrolls its container to the end, so text below
+// it (the web address and access code on the setup screens) can be read
+// without a touch screen.
+static void focus_changed(lv_group_t *g)
+{
+    lv_obj_t *f = lv_group_get_focused(g);
+    uint32_t n = lv_group_get_obj_count(g);
+    if (!f || !n || lv_group_get_obj_by_index(g, n - 1) != f) return;
+    for (lv_obj_t *p = lv_obj_get_parent(f); p; p = lv_obj_get_parent(p)) {
+        int32_t below = lv_obj_get_scroll_bottom(p);
+        if (below > 0) {
+            lv_obj_scroll_by_bounded(p, 0, -below, LV_ANIM_ON);
+            return;
+        }
+    }
+}
+
 esp_err_t input_keys_init(void)
 {
     ESP_RETURN_ON_ERROR(backend_init(), TAG, "keyboard");
@@ -651,6 +668,7 @@ esp_err_t input_keys_init(void)
     ESP_RETURN_ON_FALSE(display_lock(), ESP_FAIL, TAG, "lvgl lock");
     s_group = lv_group_create();
     lv_group_set_wrap(s_group, true);
+    lv_group_set_focus_cb(s_group, focus_changed);
     lv_indev_t *kp = lv_indev_create();
     lv_indev_set_type(kp, LV_INDEV_TYPE_KEYPAD);
     lv_indev_set_read_cb(kp, keypad_read);
