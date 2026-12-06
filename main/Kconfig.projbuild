@@ -6,8 +6,8 @@ menu "Zello Client"
         default ZELLO_BOARD_TDECK
         help
             The board to build for: the T-Display-P4, the Tanmatsu or the
-            M5Stack Tab5 on the ESP32-P4, the T-Deck or the Wio Tracker L2 on
-            the ESP32-S3.
+            M5Stack Tab5 on the ESP32-P4, the T-Deck, the Wio Tracker L2 or
+            the M5Stack Cardputer-Adv on the ESP32-S3.
 
         config ZELLO_BOARD_TDISPLAY_P4
             bool "LilyGO T-Display-P4"
@@ -23,6 +23,9 @@ menu "Zello Client"
             depends on IDF_TARGET_ESP32S3
         config ZELLO_BOARD_WIO_TRACKER_L2
             bool "Seeed Wio Tracker L2"
+            depends on IDF_TARGET_ESP32S3
+        config ZELLO_BOARD_CARDPUTER_ADV
+            bool "M5Stack Cardputer-Adv"
             depends on IDF_TARGET_ESP32S3
     endchoice
 

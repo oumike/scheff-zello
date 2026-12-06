@@ -1,0 +1,15 @@
+# Name,   Type, SubType,  Offset,   Size,     Flags
+# The M5Stack Cardputer-Adv's 8 MB flash (ESP32-S3FN8). partitions.csv is the
+# 16 MB boards' layout; this one keeps the same partitions, smaller.
+nvs,      data, nvs,      0x9000,   0x6000,
+# main/ota.c checks ota_0 and ota_1 are exactly where and as big as here.
+# Which app slot boots. Blank (0xFF) selects ota_0.
+otadata,  data, ota,      0xF000,   0x2000,
+ota_0,    app,  ota_0,    0x20000,  0x300000,
+# The second app slot; over-the-air updates alternate between the two.
+ota_1,    app,  ota_1,    0x320000, 0x300000,
+# FAT with wear levelling, mounted at /data: the saved channel list.
+storage,  data, fat,      0x620000, 0x1B0000,
+# ESP-IDF core dump after a crash; the next boot copies it to the microSD card.
+# No PSRAM, so a dump is small.
+coredump, data, coredump, 0x7D0000, 0x30000,

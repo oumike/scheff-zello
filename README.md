@@ -3,7 +3,8 @@
 **Scheff for Zello** (`scheff-zello`) is a [Zello](https://zello.com) push-to-talk client for the **LilyGO T-Display-P4**
 (ESP32-P4 + ESP32-C6), the **LilyGO T-Deck / T-Deck Plus** (ESP32-S3), the
 **Seeed Wio Tracker L2** (ESP32-S3), the **Nicolai Electronics Tanmatsu**
-(ESP32-P4 + ESP32-C6) and the **M5Stack Tab5** (ESP32-P4 + ESP32-C6), built on ESP-IDF with an LVGL UI.
+(ESP32-P4 + ESP32-C6), the **M5Stack Tab5** (ESP32-P4 + ESP32-C6) and the
+**M5Stack Cardputer-Adv** (ESP32-S3), built on ESP-IDF with an LVGL UI.
 
 It signs in to the [Zello Channels API](https://github.com/zelloptt/zello-channel-api)
 over a WebSocket, joins one channel, and carries voice both ways as Opus through
@@ -122,6 +123,24 @@ implemented; it has not yet been through a long soak test on hardware.
   the internal flash. [recovery.tanmatsu.cloud](https://recovery.tanmatsu.cloud)
   puts the launcher back.
 
+### M5Stack Cardputer-Adv
+
+- ESP32-S3 with **8 MB flash and no PSRAM**, using the S3's own Wi-Fi. Without
+  PSRAM everything shares the S3's internal RAM: the receive buffer is shorter
+  (0.5 s rather than 2 s) and TLS frees its buffers between records. The
+  partition table is `partitions_8mb.csv`: the same partitions, smaller.
+- The 240x135 LCD in landscape above the Cardputer keyboard, with the
+  CardputerZero's keys: **hold Space** to talk on the home screen (or tap to
+  toggle with the latching talk setting), or hold the **G0** button on the
+  top edge. The arrows are fn+; . , / (and plain ; . , / when no text field
+  has focus), **`** is Esc (fn+` types it, shift+` gives ~), fn+Backspace is
+  delete, and fn+= / fn+- set the volume. Any key wakes the screensaver.
+- Channel activity and the message field have a **Chat** screen of their own,
+  opened from the button on the home screen, as on the CardputerZero's LCD.
+- Audio is the ES8311 codec: the MEMS microphone, and the speaker through its
+  NS4150B amplifier. The battery is read through the ADC on GPIO10; the IMU and
+  the expansion port stay off.
+
 ### M5Stack CardputerZero
 
 - A Linux (arm64) handheld, so this is an app, not firmware: a `.deb` that
@@ -175,6 +194,7 @@ PlatformIO fetches and manages ESP-IDF itself; no separate install is needed.
 ./scripts/build-upload-monitor.sh --wio-tracker-l2   # Wio Tracker L2
 ./scripts/build-upload-monitor.sh --tanmatsu # Tanmatsu (replaces the launcher)
 ./scripts/build-upload-monitor.sh --tab5     # M5Stack Tab5
+./scripts/build-upload-monitor.sh --cardputer-adv   # M5Stack Cardputer-Adv
 ./scripts/build-upload-monitor.sh -Z        # CardputerZero: build the .deb, install on mike@basil
 ./scripts/build-upload-monitor.sh -Z --cz-host=user@host   # ... on another CardputerZero
 ./scripts/build-upload-monitor.sh -B         # compile only, no device needed
@@ -193,8 +213,8 @@ Host-side correctness regressions run with `python3 -m unittest discover -s test
 no device is accessed).
 
 The T-Display-P4 is the default board; `--tdeck` selects the T-Deck,
-`--wio-tracker-l2` the Wio Tracker L2, `--tanmatsu` the Tanmatsu and `--tab5`
-the Tab5. Each board
+`--wio-tracker-l2` the Wio Tracker L2, `--tanmatsu` the Tanmatsu, `--tab5`
+the Tab5 and `--cardputer-adv` the Cardputer-Adv. Each board
 builds into its own directory. Add `--fullclean` (`-F`) the first time you build
 a board, after switching boards, and after changing memory settings in the
 `sdkconfig.defaults*` files: PlatformIO otherwise keeps a stale generated linker
@@ -204,8 +224,10 @@ Settings shared by every board are in `sdkconfig.defaults`; ESP-IDF layers
 `sdkconfig.defaults.esp32p4` or `sdkconfig.defaults.esp32s3` on top for the chip
 being built. Boards on the same chip are told apart by the "Board" choice in
 `main/Kconfig.projbuild`; the Wio build selects it in `sdkconfig.pio.wio.defaults`
-the Tanmatsu build in `sdkconfig.pio.tanmatsu.defaults` and the Tab5 build in
-`sdkconfig.pio.tab5.defaults`.
+the Tanmatsu build in `sdkconfig.pio.tanmatsu.defaults`, the Tab5 build in
+`sdkconfig.pio.tab5.defaults` and the Cardputer-Adv build (which also turns
+PSRAM off and picks the 8 MB partition table) in
+`sdkconfig.pio.cardputer-adv.defaults`.
 
 The script runs `pio` against a separate core directory (`~/.platformio-p4`), so
 the pioarduino platform this project needs cannot be replaced by the

@@ -15,7 +15,7 @@
 set -euo pipefail
 
 APP_NAME="Scheff for Zello"
-APP_ABOUT="a Zello push-to-talk client for ESP32 handhelds (LilyGO T-Deck, T-Display P4, Seeed Wio Tracker L2, Tanmatsu, M5Stack Tab5) and the M5Stack CardputerZero (a Linux .deb)"
+APP_ABOUT="a Zello push-to-talk client for ESP32 handhelds (LilyGO T-Deck, T-Display P4, Seeed Wio Tracker L2, Tanmatsu, M5Stack Tab5, M5Stack Cardputer-Adv) and the M5Stack CardputerZero (a Linux .deb)"
 
 NOTES_FILE="RELEASE_NOTES.md"
 cd "$(dirname "$0")/.."

@@ -8,5 +8,6 @@
     "chip": "ESP32-P4",
     "note": "Replaces the launcher (restore it at recovery.tanmatsu.cloud). It shows two ports; if the flasher finds an ESP32-C6, connect again and pick the other one."
   },
-  { "env": "tab5", "name": "M5Stack Tab5", "chip": "ESP32-P4" }
+  { "env": "tab5", "name": "M5Stack Tab5", "chip": "ESP32-P4" },
+  { "env": "cardputer-adv", "name": "M5Stack Cardputer-Adv", "chip": "ESP32-S3" }
 ]

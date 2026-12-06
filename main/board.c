@@ -655,6 +655,129 @@ i2c_master_bus_handle_t board_codec_i2c_bus(void)
     return s_i2c;
 }
 
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+
+#include "driver/gpio.h"
+#include "driver/spi_master.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
+
+// The largest LCD transfer: one LVGL draw buffer (display.c).
+#define LCD_MAX_TRANSFER (240 * 16 * 2)
+
+#define BAT_ADC_CHANNEL ADC_CHANNEL_9  // GPIO10 on ADC1
+#define BAT_SAMPLES     8
+
+static i2c_master_bus_handle_t s_i2c;
+static adc_oneshot_unit_handle_t s_adc;
+static adc_cali_handle_t s_adc_cali;
+
+static void output_high(int pin)
+{
+    gpio_config_t io = {.pin_bit_mask = 1ULL << pin, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&io);
+    gpio_set_level(pin, 1);
+}
+
+static void battery_init(void)
+{
+    adc_oneshot_unit_init_cfg_t unit = {.unit_id = ADC_UNIT_1};
+    if (adc_oneshot_new_unit(&unit, &s_adc) != ESP_OK) return;
+    adc_oneshot_chan_cfg_t chan = {.atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
+    adc_oneshot_config_channel(s_adc, BAT_ADC_CHANNEL, &chan);
+    adc_cali_curve_fitting_config_t cali = {
+        .unit_id = ADC_UNIT_1,
+        .chan = BAT_ADC_CHANNEL,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    if (adc_cali_create_scheme_curve_fitting(&cali, &s_adc_cali) != ESP_OK) s_adc_cali = NULL;
+}
+
+esp_err_t board_init(void)
+{
+    // Every SPI device deselected before either bus carries anything.
+    output_high(BOARD_CAP_LORA_CS);
+    output_high(BOARD_SD_CS);
+    output_high(BOARD_LCD_CS);
+
+    i2c_master_bus_config_t i2c = {
+        .i2c_port = 0,
+        .sda_io_num = BOARD_I2C_SDA,
+        .scl_io_num = BOARD_I2C_SCL,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    ESP_RETURN_ON_ERROR(i2c_new_master_bus(&i2c, &s_i2c), TAG, "i2c");
+
+    spi_bus_config_t lcd = {
+        .sclk_io_num = BOARD_LCD_SCK,
+        .mosi_io_num = BOARD_LCD_MOSI,
+        .miso_io_num = -1,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = LCD_MAX_TRANSFER,
+    };
+    ESP_RETURN_ON_ERROR(spi_bus_initialize(SPI2_HOST, &lcd, SPI_DMA_CH_AUTO), TAG, "lcd spi");
+
+    spi_bus_config_t sd = {
+        .sclk_io_num = BOARD_SD_SCK,
+        .mosi_io_num = BOARD_SD_MOSI,
+        .miso_io_num = BOARD_SD_MISO,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = 4096,
+    };
+    ESP_RETURN_ON_ERROR(spi_bus_initialize(SPI3_HOST, &sd, SPI_DMA_CH_AUTO), TAG, "sd spi");
+
+    battery_init();
+    ESP_LOGI(TAG, "Cardputer-Adv I2C and SPI ready");
+    return ESP_OK;
+}
+
+spi_host_device_t board_spi_host(void)
+{
+    return SPI2_HOST;
+}
+
+spi_host_device_t board_sd_spi_host(void)
+{
+    return SPI3_HOST;
+}
+
+esp_err_t board_audio_power(bool on)
+{
+    return ESP_OK;  // the codec and amplifier have no switched supply
+}
+
+esp_err_t board_battery_percent(uint8_t *percent)
+{
+    if (!percent) return ESP_ERR_INVALID_ARG;
+    if (!s_adc || !s_adc_cali) return ESP_ERR_INVALID_STATE;
+
+    int sum = 0;
+    for (int i = 0; i < BAT_SAMPLES; i++) {
+        int raw, mv;
+        ESP_RETURN_ON_ERROR(adc_oneshot_read(s_adc, BAT_ADC_CHANNEL, &raw), TAG, "battery adc");
+        ESP_RETURN_ON_ERROR(adc_cali_raw_to_voltage(s_adc_cali, raw, &mv), TAG, "battery cali");
+        sum += mv;
+    }
+    *percent = lipo_percent(sum / BAT_SAMPLES * 2);  // the divider halves VBAT
+    return ESP_OK;
+}
+
+i2c_master_bus_handle_t board_main_i2c_bus(void)
+{
+    return s_i2c;
+}
+
+i2c_master_bus_handle_t board_codec_i2c_bus(void)
+{
+    return s_i2c;
+}
+
 #elif CONFIG_ZELLO_BOARD_TDECK
 
 #include "driver/gpio.h"

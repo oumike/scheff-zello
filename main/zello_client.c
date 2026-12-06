@@ -1,4 +1,5 @@
 #include "zello_client.h"
+#include "mem_caps.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -838,7 +839,7 @@ esp_err_t zello_init(void)
     s_lock = xSemaphoreCreateMutex();
     s_conn_lock = xSemaphoreCreateMutex();
     s_send_lock = xSemaphoreCreateMutex();
-#if CONFIG_IDF_TARGET_ESP32S3
+#if CONFIG_IDF_TARGET_ESP32S3 && CONFIG_SPIRAM
     // The S3's internal RAM is too small to hold these alongside Wi-Fi and
     // TLS (FreeRTOS objects otherwise always land there): queues and codec
     // stacks go to PSRAM. Neither codec task writes flash, which a task with
@@ -850,7 +851,7 @@ esp_err_t zello_init(void)
     s_rx_q = xQueueCreate(RX_QUEUE_DEPTH, sizeof(rx_packet_t));
 #endif
     s_asm = malloc(MESSAGE_MAX);
-    s_log = heap_caps_calloc(LOG_LINES, LOG_LINE_MAX, MALLOC_CAP_SPIRAM);
+    s_log = heap_caps_calloc(LOG_LINES, LOG_LINE_MAX, MALLOC_CAP_LARGE);
     if (!s_log) s_log = calloc(LOG_LINES, LOG_LINE_MAX);
     if (!s_lock || !s_conn_lock || !s_send_lock || !s_tx_q || !s_rx_q || !s_asm || !s_log) return ESP_ERR_NO_MEM;
 
@@ -859,7 +860,7 @@ esp_err_t zello_init(void)
 
     // Opus needs tens of kilobytes of stack of its own, so both codec paths get
     // their own task rather than running on the capture or socket tasks.
-#if CONFIG_IDF_TARGET_ESP32S3
+#if CONFIG_IDF_TARGET_ESP32S3 && CONFIG_SPIRAM
     if (xTaskCreateWithCaps(tx_task, "zello_tx", TX_TASK_STACK, NULL, 18, NULL, MALLOC_CAP_SPIRAM) != pdPASS ||
         xTaskCreateWithCaps(rx_task, "zello_rx", RX_TASK_STACK, NULL, 17, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
         return ESP_ERR_NO_MEM;

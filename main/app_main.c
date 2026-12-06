@@ -5,7 +5,8 @@
 // ES7243E mic ADC, touch only) and the Nicolai Electronics Tanmatsu (Wi-Fi
 // through its ESP32-C6, the ES8156 DAC to speaker or headphones, a keyboard,
 // no microphone) and the M5Stack Tab5 (Wi-Fi through its ESP32-C6, the ES8388
-// DAC and ES7210 mic ADC, touch only): the Zello Channels API over a
+// DAC and ES7210 mic ADC, touch only) and the M5Stack Cardputer-Adv (the S3's
+// own Wi-Fi, an ES8311 codec, a keyboard, no PSRAM): the Zello Channels API over a
 // WebSocket, Opus voice, channel text messages, and an LVGL UI backed by a
 // browser-based config.
 
@@ -17,7 +18,7 @@
 #include "console_cmds.h"
 #include "crash_report.h"
 #include "display.h"
-#if CONFIG_ZELLO_BOARD_TDECK || CONFIG_ZELLO_BOARD_TANMATSU
+#if CONFIG_ZELLO_BOARD_TDECK || CONFIG_ZELLO_BOARD_TANMATSU || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 #include "input_keys.h"
 #endif
 #include "net_wifi.h"
@@ -40,7 +41,7 @@ void app_main(void)
     // still works without it.
     esp_err_t disp_err = display_init();
     if (disp_err != ESP_OK) ESP_LOGE(TAG, "display init failed: %s", esp_err_to_name(disp_err));
-#if CONFIG_ZELLO_BOARD_TDECK || CONFIG_ZELLO_BOARD_TANMATSU
+#if CONFIG_ZELLO_BOARD_TDECK || CONFIG_ZELLO_BOARD_TANMATSU || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
     if (disp_err == ESP_OK && input_keys_init() != ESP_OK) ESP_LOGE(TAG, "keyboard unavailable");
 #endif
     if (channel_list_init() != ESP_OK) ESP_LOGE(TAG, "channel list storage unavailable");

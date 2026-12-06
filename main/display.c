@@ -925,6 +925,129 @@ bool display_test_pattern(void)
     return false;
 }
 
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+
+#include "driver/ledc.h"
+#include "esp_lcd_panel_vendor.h"
+
+// As monster-cyberspace's hal/cardputer_adv: 40 MHz writes, the panel's
+// native 135x240 portrait turned to landscape (MADCTL 0x60: row/column
+// exchange plus a mirrored x), colours inverted, and the 240x135 window
+// offset into the controller's 320x240 RAM. No touch: the keyboard drives the UI.
+#define LCD_SPI_HZ         (40 * 1000 * 1000)
+#define DRAW_BUF_LINES     16
+#define BRIGHTNESS_DEFAULT 180
+
+#define BL_TIMER    LEDC_TIMER_0
+#define BL_CHANNEL  LEDC_CHANNEL_0
+#define BL_BITS     LEDC_TIMER_10_BIT
+#define BL_MAX_DUTY ((1 << 10) - 1)
+
+static esp_lcd_panel_io_handle_t s_io;
+static esp_lcd_panel_handle_t s_panel;
+
+static esp_err_t backlight_init(void)
+{
+    ledc_timer_config_t timer = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = BL_BITS,
+        .timer_num = BL_TIMER,
+        .freq_hz = 12000,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "backlight timer");
+    ledc_channel_config_t chan = {
+        .gpio_num = BOARD_LCD_BL,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = BL_CHANNEL,
+        .timer_sel = BL_TIMER,
+        .duty = 0,  // dark until display_reveal()
+    };
+    return ledc_channel_config(&chan);
+}
+
+void display_set_brightness(uint8_t level)
+{
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, BL_CHANNEL, (uint32_t)level * BL_MAX_DUTY / 255);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, BL_CHANNEL);
+}
+
+static esp_err_t panel_init(void)
+{
+    esp_lcd_panel_io_spi_config_t io_cfg = {
+        .cs_gpio_num = BOARD_LCD_CS,
+        .dc_gpio_num = BOARD_LCD_DC,
+        .spi_mode = 0,
+        .pclk_hz = LCD_SPI_HZ,
+        .trans_queue_depth = 10,
+        .lcd_cmd_bits = 8,
+        .lcd_param_bits = 8,
+    };
+    ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)board_spi_host(), &io_cfg, &s_io),
+                        TAG, "panel io");
+
+    esp_lcd_panel_dev_config_t dev_cfg = {
+        .reset_gpio_num = BOARD_LCD_RST,
+        .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
+        .bits_per_pixel = 16,
+    };
+    ESP_RETURN_ON_ERROR(esp_lcd_new_panel_st7789(s_io, &dev_cfg, &s_panel), TAG, "st7789");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(s_panel), TAG, "reset");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_init(s_panel), TAG, "init");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_invert_color(s_panel, true), TAG, "invert");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_swap_xy(s_panel, true), TAG, "swap");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(s_panel, true, false), TAG, "mirror");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_set_gap(s_panel, BOARD_LCD_X_GAP, BOARD_LCD_Y_GAP), TAG, "gap");
+    return esp_lcd_panel_disp_on_off(s_panel, true);
+}
+
+esp_err_t display_init(void)
+{
+    ESP_RETURN_ON_ERROR(backlight_init(), TAG, "backlight");
+    ESP_RETURN_ON_ERROR(panel_init(), TAG, "panel");
+
+    lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    port_cfg.task_stack = 8192;
+    ESP_RETURN_ON_ERROR(lvgl_port_init(&port_cfg), TAG, "lvgl port");
+
+    const lvgl_port_display_cfg_t disp_cfg = {
+        .io_handle = s_io,
+        .panel_handle = s_panel,
+        // Partial rendering into two small internal DMA buffers: one is sent
+        // over SPI while LVGL draws into the other.
+        .buffer_size = DISPLAY_H_RES * DRAW_BUF_LINES,
+        .double_buffer = true,
+        .hres = DISPLAY_H_RES,
+        .vres = DISPLAY_V_RES,
+        .color_format = LV_COLOR_FORMAT_RGB565,
+        .rotation = {
+            .swap_xy = true,
+            .mirror_x = true,
+            .mirror_y = false,
+        },
+        .flags = {
+            .buff_dma = true,
+            .swap_bytes = true,  // the ST7789 takes RGB565 big-endian
+        },
+    };
+    lv_display_t *disp = lvgl_port_add_disp(&disp_cfg);
+    ESP_RETURN_ON_FALSE(disp, ESP_FAIL, TAG, "lvgl display");
+
+    ESP_LOGI(TAG, "%dx%d LCD ready, %u bytes internal RAM free", DISPLAY_H_RES, DISPLAY_V_RES,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    return ESP_OK;
+}
+
+esp_err_t display_set_test_pattern(bool on)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+bool display_test_pattern(void)
+{
+    return false;
+}
+
 #elif CONFIG_ZELLO_BOARD_TDECK
 
 #include "driver/ledc.h"

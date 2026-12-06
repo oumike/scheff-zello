@@ -1,4 +1,5 @@
 #include "crash_report.h"
+#include "mem_caps.h"
 
 #include <dirent.h>
 #include <stdarg.h>
@@ -41,6 +42,9 @@ static const char *TAG = "crash";
 #elif CONFIG_ZELLO_BOARD_WIO_TRACKER_L2
 #define RING_SIZE (6 * 1024)
 #define BOARD_NAME "Seeed Wio Tracker L2"
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+#define RING_SIZE (4 * 1024)
+#define BOARD_NAME "M5Stack Cardputer-Adv"
 #else
 #define RING_SIZE (6 * 1024)
 #define BOARD_NAME "LilyGO T-Deck"
@@ -347,7 +351,7 @@ static void save_disconnect_locked(const char *why)
     save_crash_locked();
     mkdir(CRASH_DIR, 0777);
 
-    char *log = heap_caps_malloc(RING_SIZE, MALLOC_CAP_SPIRAM);
+    char *log = heap_caps_malloc(RING_SIZE, MALLOC_CAP_LARGE);
     if (!log) return;
     xSemaphoreTake(s_ring_lock, portMAX_DELAY);
     size_t len = ring_copy(log, RING_SIZE);
@@ -406,7 +410,7 @@ void crash_report_init(void)
     bool ring_ok = s_ring.magic == RING_MAGIC && s_reset_reason != ESP_RST_POWERON;
     s_crash_pending = reason_is_crash(s_reset_reason) || coredump_present();
     if (s_crash_pending && ring_ok && s_ring.head) {
-        s_prev_log = heap_caps_malloc(RING_SIZE, MALLOC_CAP_SPIRAM);
+        s_prev_log = heap_caps_malloc(RING_SIZE, MALLOC_CAP_LARGE);
         if (s_prev_log) s_prev_log_len = ring_copy(s_prev_log, RING_SIZE);
     }
     s_ring.magic = RING_MAGIC;

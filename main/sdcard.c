@@ -76,21 +76,28 @@ static esp_err_t card_mount(sdmmc_card_t **card)
     return err;
 }
 
-#elif CONFIG_ZELLO_BOARD_TDECK
+#elif CONFIG_ZELLO_BOARD_TDECK || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 
 #include "driver/sdspi_host.h"
 
-// SPI mode on the bus the LCD also uses (board.c sets it up). 20 MHz is the
-// usual safe speed for a shared bus with several devices on it.
+// SPI mode, on the bus the LCD also uses on the T-Deck and on a bus of its own
+// (shared with the expansion port) on the Cardputer-Adv; board.c sets it up.
+// 20 MHz is the usual safe speed for a shared bus with several devices on it.
 #define SD_SPI_KHZ 20000
+
+#if CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+#define SD_SPI_HOST board_sd_spi_host()
+#else
+#define SD_SPI_HOST board_spi_host()
+#endif
 
 static esp_err_t card_mount(sdmmc_card_t **card)
 {
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    host.slot = board_spi_host();
+    host.slot = SD_SPI_HOST;
     host.max_freq_khz = SD_SPI_KHZ;
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
-    slot.host_id = board_spi_host();
+    slot.host_id = SD_SPI_HOST;
     slot.gpio_cs = BOARD_SD_CS;
     esp_vfs_fat_sdmmc_mount_config_t mcfg = {
         .format_if_mount_failed = false,

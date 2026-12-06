@@ -15,7 +15,7 @@
 #include "zello_client.h"
 #if CONFIG_ZELLO_BOARD_TANMATSU
 #include "bsp/input.h"
-#elif CONFIG_ZELLO_BOARD_CARDPUTER_ZERO
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ZERO || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 #include "cp0_keys.h"
 #endif
 
@@ -60,7 +60,7 @@ static bool dropdown_open(void)
     return focused_is(&lv_dropdown_class) && lv_dropdown_is_open(lv_group_get_focused(s_group));
 }
 
-#if CONFIG_ZELLO_BOARD_TANMATSU || CONFIG_ZELLO_BOARD_CARDPUTER_ZERO
+#if CONFIG_ZELLO_BOARD_TANMATSU || CONFIG_ZELLO_BOARD_CARDPUTER_ZERO || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 
 // Left and right: the cursor in a text field, a slider's value, an open
 // dropdown's selection; otherwise focus moves, as with up and down, so a form
@@ -91,7 +91,7 @@ static void volume_step(int delta)
     audio_beep();
 }
 
-// The talk key (the Tanmatsu's F1, the CardputerZero's space bar): held, or
+// The talk key (the Tanmatsu's F1, the Cardputers' space bar): held, or
 // toggled with ptt_latch. As with the other boards' talk buttons, a press
 // while the screen is dark only wakes it, and has to be let go before it can
 // talk.
@@ -315,15 +315,37 @@ bool input_keys_power_button(void)
     return s_power_down;
 }
 
-#elif CONFIG_ZELLO_BOARD_CARDPUTER_ZERO
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ZERO || CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 
 // The keyboard arrives from the HAL already through its keymap (shift, sym
 // and fn layers, key repeat): characters, navigation keys, and the space bar
-// as a press and a release so it can be held to talk.
+// as a press and a release so it can be held to talk. The Cardputer-Adv's
+// adv_keys.c gives the same events from its TCA8418.
 static bool s_space_talks;  // the space press now held down started talking
 
-static void on_key(const cp0_key_event_t *ev)
+#if CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+// The Cardputer-Adv's arrows are printed on ; . , / and need fn; with no
+// text field focused there is nothing to type, so they work without it.
+static uint32_t adv_arrow(uint32_t key)
 {
+    if (focused_is(&lv_textarea_class)) return key;
+    switch (key) {
+    case ';': return CP0_K_UP;
+    case '.': return CP0_K_DOWN;
+    case ',': return CP0_K_LEFT;
+    case '/': return CP0_K_RIGHT;
+    default: return key;
+    }
+}
+#endif
+
+static void on_key(const cp0_key_event_t *ev_in)
+{
+    cp0_key_event_t adj = *ev_in;
+#if CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+    adj.key = adv_arrow(adj.key);
+#endif
+    const cp0_key_event_t *ev = &adj;
     if (ev->key == CP0_K_SPACE) {
         // Space talks on the talk screen, unless a text field has focus; then
         // (and everywhere else) it types.

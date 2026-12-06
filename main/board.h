@@ -16,6 +16,8 @@
 //  - M5Stack Tab5 (ESP32-P4): the shared I2C bus, the two PI4IOE5V6408 I/O
 //    expanders (panel and touch resets, speaker amplifier, the C6 radio's
 //    power) and the INA226 battery monitor.
+//  - M5Stack Cardputer-Adv (ESP32-S3): the I2C bus (keyboard, codec), the
+//    LCD's and the microSD slot's SPI buses, and the battery divider.
 // The boards are told apart by CONFIG_ZELLO_BOARD_* (Kconfig).
 
 #include <stdbool.h>
@@ -149,6 +151,60 @@ esp_err_t board_sd_power(bool on);
 // Reads the Wake button. Only touches the bus when the expander has flagged a
 // change or the button was down last time, so it is cheap to poll.
 esp_err_t board_wake_button(bool *pressed);
+
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+
+#include "driver/spi_common.h"
+
+// Pins as M5Stack's Cardputer-Adv docs and monster-cyberspace's
+// hal/cardputer_adv/pins_cardputer_adv.h. ESP32-S3FN8: no PSRAM.
+
+// One I2C bus: the TCA8418 keyboard (0x34) and the ES8311 codec (0x18); the
+// BMI270 IMU on it is unused.
+#define BOARD_I2C_SDA 8
+#define BOARD_I2C_SCL 9
+
+// ST7789V2 240x135 LCD on SPI2, which it has to itself. The visible window
+// starts at column 40, row 53 of the controller's RAM once turned landscape.
+#define BOARD_LCD_SCK  36
+#define BOARD_LCD_MOSI 35
+#define BOARD_LCD_CS   37
+#define BOARD_LCD_DC   34
+#define BOARD_LCD_RST  33
+#define BOARD_LCD_BL   38  // PWM; also enables the backlight's 3.3 V rail
+#define BOARD_LCD_X_GAP 40
+#define BOARD_LCD_Y_GAP 53
+
+// microSD on SPI3, shared with the expansion port: an M5Stack LoRa cap's
+// radio has its chip select on GPIO5, held high so it stays off the bus.
+#define BOARD_SD_SCK  40
+#define BOARD_SD_MOSI 14
+#define BOARD_SD_MISO 39
+#define BOARD_SD_CS   12
+#define BOARD_CAP_LORA_CS 5
+
+// Keyboard: a TCA8418 scanning the 4x14 matrix; its interrupt line is low
+// while key events wait.
+#define BOARD_KB_ADDR 0x34
+#define BOARD_KB_INT  11
+
+// Audio: the ES8311 codec on I2S0, speaker (NS4150B amplifier) and MEMS
+// microphone. No MCLK line: the codec clocks itself from BCLK.
+#define BOARD_I2S_BCLK 41
+#define BOARD_I2S_WS   43
+#define BOARD_I2S_DOUT 42  // S3 -> ES8311
+#define BOARD_I2S_DIN  46  // ES8311 -> S3
+#define BOARD_ES8311_ADDR 0x18
+
+// The G0 button on the top edge, active low (also the BOOT strap).
+#define BOARD_PTT_BUTTON 0
+
+// Battery: VBAT through a 2:1 divider on GPIO10 (ADC1 channel 9).
+#define BOARD_BAT_ADC 10
+
+// The SPI hosts of the LCD and the microSD slot.
+spi_host_device_t board_spi_host(void);
+spi_host_device_t board_sd_spi_host(void);
 
 #elif CONFIG_ZELLO_BOARD_TDECK
 

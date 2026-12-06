@@ -6,6 +6,7 @@
 #include <string.h>
 #include <strings.h>
 #include "esp_heap_caps.h"
+#include "mem_caps.h"
 #include "onboard.h"
 #include "settings.h"
 #include "ui_internal.h"
@@ -282,7 +283,7 @@ static void back_clicked(lv_event_t *e)
 static lv_obj_t *build(lv_obj_t *parent, const char *title, const char *subtitle)
 {
     lv_obj_t *col = ui_layout_create(parent, &s_root, &s_kb);
-    if (!s_entries) s_entries = heap_caps_calloc(CHANNEL_LIST_MAX, sizeof(*s_entries), MALLOC_CAP_SPIRAM);
+    if (!s_entries) s_entries = heap_caps_calloc(CHANNEL_LIST_MAX, sizeof(*s_entries), MALLOC_CAP_LARGE);
 
     ui_title(col, title);
     ui_label(col, subtitle, UI_FONT_SMALL, UI_COLOR_MUTED);

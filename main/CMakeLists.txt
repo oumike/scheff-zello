@@ -5,10 +5,13 @@ set(srcs "app_main.c" "board.c" "display.c" "audio.c" "ptt.c" "sdcard.c"
          "ui.c" "ui_wifi.c" "ui_account.c" "ui_channels.c" "ui_home.c" "ui_saver.c" "saver_logo.c" "ui_notes.c"
          "release_notes.c")
 
-# The T-Deck's and Tanmatsu's keyboards; the Wio Tracker L2's LCD driver.
+# The T-Deck's, Tanmatsu's and Cardputer-Adv's keyboards; the Wio Tracker
+# L2's LCD driver.
 set(board_requires "")
 if(CONFIG_ZELLO_BOARD_TDECK)
     list(APPEND srcs "input_keys.c")
+elseif(CONFIG_ZELLO_BOARD_CARDPUTER_ADV)
+    list(APPEND srcs "input_keys.c" "adv_keys.c")
 elseif(CONFIG_ZELLO_BOARD_TANMATSU)
     list(APPEND srcs "input_keys.c")
     list(APPEND board_requires badge-bsp esp-hosted-tanmatsu)

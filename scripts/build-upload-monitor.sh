@@ -20,12 +20,13 @@ CARDPUTER_ZERO=false
 CZ_HOST="${ZELLO_CZ_HOST:-mike@basil}"
 
 show_usage() {
-	echo "Usage: $0 [--tdisplay-p4|--tdeck|--wio-tracker-l2|--tanmatsu|--tab5|--cardputer-zero|-Z [--cz-host=USER@HOST]] [--port PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
+	echo "Usage: $0 [--tdisplay-p4|--tdeck|--wio-tracker-l2|--tanmatsu|--tab5|--cardputer-adv|--cardputer-zero|-Z [--cz-host=USER@HOST]] [--port PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
 	echo "  --tdisplay-p4 Build for the LilyGO T-Display-P4 (the default)."
 	echo "  --tdeck       Build for the LilyGO T-Deck or T-Deck Plus."
 	echo "  --wio-tracker-l2  Build for the Seeed Wio Tracker L2."
 	echo "  --tanmatsu    Build for the Nicolai Electronics Tanmatsu (replaces its launcher)."
 	echo "  --tab5        Build for the M5Stack Tab5."
+	echo "  --cardputer-adv  Build for the M5Stack Cardputer-Adv."
 	echo "  --port PORT   Serial port of the selected device (e.g. /dev/cu.usbmodem1101)."
 	echo "                If omitted, PlatformIO auto-detects the port; on the Tanmatsu"
 	echo "                (two ports: the P4 and its C6) each port is tried in turn."
@@ -262,6 +263,9 @@ while [ $# -gt 0 ]; do
 			;;
 		--tab5)
 			ENV_NAME="tab5"
+			;;
+		--cardputer-adv)
+			ENV_NAME="cardputer-adv"
 			;;
 		--port)
 			if [ $# -lt 2 ]; then

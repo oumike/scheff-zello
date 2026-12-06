@@ -3,8 +3,9 @@
 
 #include "esp_heap_caps.h"
 #include "lvgl.h"
+#include "mem_caps.h"
 
-#define LV_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#define LV_CAPS (MALLOC_CAP_LARGE | MALLOC_CAP_8BIT)
 
 void lv_mem_init(void)
 {

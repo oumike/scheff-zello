@@ -1,4 +1,5 @@
 #include "web_config.h"
+#include "mem_caps.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -236,7 +237,7 @@ static esp_err_t read_body(httpd_req_t *req, size_t max, bool external, char **o
     if (!size || size > max) {
         err = ESP_ERR_INVALID_SIZE;
     } else {
-        body = external ? heap_caps_malloc(size + 1, MALLOC_CAP_SPIRAM) : malloc(size + 1);
+        body = external ? heap_caps_malloc(size + 1, MALLOC_CAP_LARGE) : malloc(size + 1);
         if (!body) err = ESP_ERR_NO_MEM;
     }
 
@@ -383,7 +384,7 @@ static esp_err_t backup_write(yaml_write_cb_t write, void *ctx)
 {
     settings_t settings;
     settings_get(&settings);
-    channel_entry_t *list = heap_caps_malloc(CHANNEL_LIST_MAX * sizeof(*list), MALLOC_CAP_SPIRAM);
+    channel_entry_t *list = heap_caps_malloc(CHANNEL_LIST_MAX * sizeof(*list), MALLOC_CAP_LARGE);
     if (!list) return ESP_ERR_NO_MEM;
     size_t n = channel_list_get(NULL, false, list, CHANNEL_LIST_MAX);
 
@@ -1037,8 +1038,8 @@ static void import_failed(import_outcome_t *o, const char *status, const char *f
 
 static void import_yaml(const char *text, import_outcome_t *o)
 {
-    yaml_backup_t *b = heap_caps_calloc(1, sizeof(*b), MALLOC_CAP_SPIRAM);
-    channel_entry_t *list = heap_caps_malloc(CHANNEL_LIST_MAX * sizeof(*list), MALLOC_CAP_SPIRAM);
+    yaml_backup_t *b = heap_caps_calloc(1, sizeof(*b), MALLOC_CAP_LARGE);
+    channel_entry_t *list = heap_caps_malloc(CHANNEL_LIST_MAX * sizeof(*list), MALLOC_CAP_LARGE);
     if (!b || !list) {
         free(b);
         free(list);
@@ -1256,7 +1257,7 @@ static esp_err_t backup_read_file(const char *path, char **out)
         fclose(file);
         return ESP_FAIL;
     }
-    char *data = heap_caps_malloc(size + 1, MALLOC_CAP_SPIRAM);
+    char *data = heap_caps_malloc(size + 1, MALLOC_CAP_LARGE);
     if (!data) {
         fclose(file);
         return ESP_ERR_NO_MEM;

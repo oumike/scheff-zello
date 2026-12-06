@@ -1,4 +1,6 @@
-# ESP32-S3 boards: the LilyGO T-Deck / T-Deck Plus and the Seeed Wio Tracker L2.
+# ESP32-S3 boards: the LilyGO T-Deck / T-Deck Plus, the Seeed Wio Tracker L2 and
+# the M5Stack Cardputer-Adv (which turns PSRAM back off in
+# sdkconfig.pio.cardputer-adv.defaults).
 # Layered on sdkconfig.defaults by ESP-IDF.
 
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

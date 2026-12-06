@@ -3,7 +3,11 @@
 // The CardputerZero's keyboard after its keymap: characters (ASCII), the
 // navigation keys below, and the space bar as a press and a release so it can
 // be held to talk. Brightness keys are handled in the HAL; holding Esc for
-// 3 seconds quits the app.
+// 3 seconds quits the app. linux/hal/cp0_keys.c reads it from evdev.
+//
+// The Cardputer-Adv has the same keyboard behind a TCA8418, and
+// main/adv_keys.c gives it this interface too (without the quit hold: there
+// is no launcher to go back to).
 
 #include <stdbool.h>
 #include <stdint.h>

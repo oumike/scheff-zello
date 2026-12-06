@@ -54,6 +54,41 @@
 #define UI_CHAT_SCREEN_BUILT 1
 #define UI_CHAT_SCREEN  (!UI_DESKTOP)
 
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+
+// Cardputer-Adv: a 240x135 LCD above the CardputerZero's keyboard. The
+// CardputerZero's LCD layout, tightened again; text stays 12/14 px, as below
+// that Montserrat reads as blocky.
+#define UI_PAD    2
+#define UI_GAP    2
+#define UI_BTN_H  20
+#define UI_FIELD_H 20
+#define UI_RADIUS 3
+#define UI_SAFE_TOP    0
+#define UI_SAFE_BOTTOM 0
+
+#define UI_FONT_SMALL (&lv_font_montserrat_12)
+#define UI_FONT       (&lv_font_montserrat_12)
+#define UI_FONT_TITLE (&lv_font_montserrat_14)
+#define UI_STATUS_BAR_W     96
+#define UI_STATUS_BAR_H     14
+#define UI_SPINNER_SIZE     20
+#define UI_ICON_BUTTON_SIZE 18
+#define UI_EDIT_BUTTON_H    16
+#define UI_CLEAR_BUTTON_W   20
+#define UI_TALK_BUTTON_H    24
+#define UI_SLIDER_H         6
+#define UI_VOLUME_VALUE_W   30
+#define UI_VOLUME_PAD       2
+#define UI_METER_H          4
+#define UI_ZELLO_ICON_DIV   2
+
+#define UI_LANDSCAPE    1
+#define UI_HAS_KEYBOARD 1
+// Too short for the activity log and message line beside the talk controls:
+// they get a Chat screen of their own, as on the CardputerZero's LCD.
+#define UI_CHAT_SCREEN  1
+
 #elif CONFIG_ZELLO_BOARD_TANMATSU
 
 // Tanmatsu: an 800x480 LCD (turned to landscape) above a full keyboard, so

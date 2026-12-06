@@ -1,0 +1,20 @@
+# M5Stack Cardputer-Adv (ESP32-S3FN8): picks the board on top of the ESP32-S3
+# settings in sdkconfig.defaults.esp32s3, and undoes the ones that assume
+# 16 MB of flash and 8 MB of PSRAM.
+CONFIG_ZELLO_BOARD_CARDPUTER_ADV=y
+
+# 8 MB flash: the same partitions, smaller (partitions_8mb.csv).
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_8mb.csv"
+
+# No PSRAM: everything lives in the S3's internal RAM, so TLS frees its
+# buffers between records and Wi-Fi keeps fewer of its own.
+# CONFIG_SPIRAM is not set
+CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC=y
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_RX_BA_WIN=6

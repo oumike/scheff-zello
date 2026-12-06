@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
+#include "mem_caps.h"
 #include "audio.h"
 #include "display.h"
 #include "net_wifi.h"
@@ -496,8 +497,8 @@ static void meter_create(lv_obj_t *parent)
 void ui_home_show(void)
 {
     if (!s_scr) {
-        s_log_cache = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_SPIRAM);
-        s_log_buf = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_SPIRAM);
+        s_log_cache = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_LARGE);
+        s_log_buf = heap_caps_calloc(1, ZELLO_LOG_MAX, MALLOC_CAP_LARGE);
         if (!s_log_cache || !s_log_buf) {
             free(s_log_cache);
             free(s_log_buf);

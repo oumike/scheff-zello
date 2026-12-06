@@ -16,6 +16,8 @@ sdkconfig.tanmatsu
 sdkconfig.tanmatsu.old
 sdkconfig.tab5
 sdkconfig.tab5.old
+sdkconfig.cardputer-adv
+sdkconfig.cardputer-adv.old
 linux/build/
 dist/
 

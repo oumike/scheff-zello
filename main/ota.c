@@ -37,6 +37,8 @@ static const char *TAG = "ota";
 #define BOARD_SLUG "tdeck"
 #elif CONFIG_ZELLO_BOARD_WIO_TRACKER_L2
 #define BOARD_SLUG "wio-tracker-l2"
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+#define BOARD_SLUG "cardputer-adv"
 #else
 #error "No release image name for this board"
 #endif
@@ -178,13 +180,21 @@ static bool verify_signature(const uint8_t hash[32], const uint8_t *sig, size_t 
     return rc == 0;
 }
 
-// This project's two app slots (partitions.csv) with the running app in one
-// of them. A board still on the old single-slot table, or running under
-// another table with OTA slots of its own (e.g. a launcher), gets no update.
+// This project's two app slots (partitions.csv, or partitions_8mb.csv on the
+// Cardputer-Adv) with the running app in one of them. A board still on the
+// old single-slot table, or running under another table with OTA slots of its
+// own (e.g. a launcher), gets no update.
+#if CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+#define SLOT0_ADDR 0x20000
+#define SLOT0_SIZE 0x300000
+#define SLOT1_ADDR 0x320000
+#define SLOT1_SIZE 0x300000
+#else
 #define SLOT0_ADDR 0x20000
 #define SLOT0_SIZE 0x5F0000
 #define SLOT1_ADDR 0xA50000
 #define SLOT1_SIZE 0x5B0000
+#endif
 static bool layout_supports_update(void)
 {
     const esp_partition_t *s0 =

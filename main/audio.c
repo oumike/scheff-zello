@@ -16,9 +16,14 @@
 
 static const char *TAG = "audio";
 
-// 2 s of receive buffering; start playback once two Zello packets (120 ms)
-// have arrived, but do not strand a shorter transmission in the buffer.
+// 2 s of receive buffering (0.5 s without PSRAM, where 64 KB would be a
+// quarter of the heap); start playback once two Zello packets (120 ms) have
+// arrived, but do not strand a shorter transmission in the buffer.
+#if CONFIG_SPIRAM
 #define PLAY_BUF_BYTES    (2 * AUDIO_RATE * sizeof(int16_t))
+#else
+#define PLAY_BUF_BYTES    (AUDIO_RATE * sizeof(int16_t) / 2)
+#endif
 #define PLAY_START_BYTES  (2 * AUDIO_FRAME * sizeof(int16_t))
 #define PLAY_START_TIMEOUT_MS 120
 
@@ -216,6 +221,73 @@ static esp_err_t codec_open(void)
     esp_codec_dev_vol_map_t vol_map[] = {{.vol = 0, .db_value = -50.0}, {.vol = 100, .db_value = WIO_MAX_VOL_DB}};
     esp_codec_dev_vol_curve_t curve = {.vol_map = vol_map, .count = 2};
     esp_codec_dev_set_vol_curve(s_out, &curve);
+    return ESP_OK;
+}
+
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+
+// One ES8311 for both the speaker (through an NS4150B amplifier that is
+// always on) and the MEMS microphone, as on the T-Display-P4, but with no
+// MCLK line: the codec derives its clock from BCLK (16 kHz x 32 = 512 kHz,
+// which esp_codec_dev multiplies by 8).
+static esp_err_t codec_open(void)
+{
+    i2s_chan_handle_t tx, rx;
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    chan.auto_clear = true;
+    ESP_RETURN_ON_ERROR(i2s_new_channel(&chan, &tx, &rx), TAG, "i2s channel");
+
+    i2s_std_config_t std = {
+        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(AUDIO_RATE),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+        .gpio_cfg = {
+            .mclk = I2S_GPIO_UNUSED,
+            .bclk = BOARD_I2S_BCLK,
+            .ws = BOARD_I2S_WS,
+            .dout = BOARD_I2S_DOUT,
+            .din = BOARD_I2S_DIN,
+        },
+    };
+    ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(tx, &std), TAG, "i2s tx");
+    ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(rx, &std), TAG, "i2s rx");
+
+    audio_codec_i2s_cfg_t i2s_cfg = {.port = I2S_NUM_0, .rx_handle = rx, .tx_handle = tx};
+    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&i2s_cfg);
+
+    audio_codec_i2c_cfg_t i2c_cfg = {
+        .port = 0,
+        .addr = BOARD_ES8311_ADDR << 1,  // esp_codec_dev takes the 8-bit address
+        .bus_handle = board_codec_i2c_bus(),
+    };
+    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    const audio_codec_gpio_if_t *gpio_if = audio_codec_new_gpio();
+    ESP_RETURN_ON_FALSE(data_if && ctrl_if && gpio_if, ESP_FAIL, TAG, "codec interfaces");
+
+    es8311_codec_cfg_t es_cfg = {
+        .ctrl_if = ctrl_if,
+        .gpio_if = gpio_if,
+        .codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH,
+        .pa_pin = -1,
+        .use_mclk = false,
+        .digital_mic = false,
+    };
+    const audio_codec_if_t *codec_if = es8311_codec_new(&es_cfg);
+    ESP_RETURN_ON_FALSE(codec_if, ESP_FAIL, TAG, "es8311");
+
+    esp_codec_dev_cfg_t dev_cfg = {
+        .dev_type = ESP_CODEC_DEV_TYPE_IN_OUT,
+        .codec_if = codec_if,
+        .data_if = data_if,
+    };
+    s_out = s_in = esp_codec_dev_new(&dev_cfg);
+    ESP_RETURN_ON_FALSE(s_out, ESP_FAIL, TAG, "codec dev");
+
+    esp_codec_dev_sample_info_t fs = {
+        .bits_per_sample = 16,
+        .channel = 1,
+        .sample_rate = AUDIO_RATE,
+    };
+    ESP_RETURN_ON_FALSE(esp_codec_dev_open(s_out, &fs) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "codec open");
     return ESP_OK;
 }
 
@@ -544,7 +616,7 @@ static void mic_task(void *arg)
 esp_err_t audio_init(audio_mic_cb_t mic_cb)
 {
     s_mic_cb = mic_cb;
-#if CONFIG_IDF_TARGET_ESP32S3
+#if CONFIG_IDF_TARGET_ESP32S3 && CONFIG_SPIRAM
     // 64 KB is a quarter of the S3's heap; FreeRTOS would put it in internal RAM.
     s_play = xStreamBufferCreateWithCaps(PLAY_BUF_BYTES, 1, MALLOC_CAP_SPIRAM);
 #else

@@ -28,6 +28,10 @@ bool display_windowed(void);
 // 5" LCD (720x1280 portrait, MIPI-DSI): ST7123, ST7121 or ILI9881C.
 #define DISPLAY_H_RES 720
 #define DISPLAY_V_RES 1280
+#elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
+// ST7789V2 1.14" LCD (SPI), turned to 240x135 landscape.
+#define DISPLAY_H_RES 240
+#define DISPLAY_V_RES 135
 #else
 // T-Deck ST7789 2.8" LCD (SPI) or Wio Tracker L2 NV3031B LCD (QSPI), both
 // turned to 320x240 landscape.
