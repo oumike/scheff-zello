@@ -1,7 +1,7 @@
 set(srcs "app_main.c" "board.c" "display.c" "audio.c" "ptt.c" "sdcard.c"
          "lv_mem_psram.c" "net_wifi.c" "settings.c" "file_store.c" "xml_util.c" "yaml_util.c" "channel_list.c"
          "opus_codec.c" "jwt_util.c" "zello_client.c" "onboard.c" "web_config.c"
-         "console_cmds.c" "crash_report.c"
+         "console_cmds.c" "crash_report.c" "ota.c" "ota_logic.c"
          "ui.c" "ui_wifi.c" "ui_account.c" "ui_channels.c" "ui_home.c" "ui_saver.c" "saver_logo.c" "ui_notes.c"
          "release_notes.c")
 
@@ -34,4 +34,5 @@ idf_component_register(
                   esp_driver_sdmmc esp_driver_spi esp_driver_ledc esp_adc esp_netif esp_event esp_wifi nvs_flash console
                   lwip esp_timer esp_lcd esp_lvgl_port lvgl fatfs wear_levelling
                   esp_http_server esp_websocket_client esp-tls mbedtls json sdmmc
-                  espcoredump esp_partition esp_app_format esp_timer ${board_requires})
+                  espcoredump esp_partition esp_app_format esp_timer
+                  esp_http_client app_update ${board_requires})

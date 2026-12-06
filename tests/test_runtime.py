@@ -279,6 +279,32 @@ int main(void) {
 }
 """)
 
+    def test_ota_release_tag_parsing_and_comparison(self):
+        self.run_c(r"""
+#include <assert.h>
+#include <string.h>
+#include "ota_logic.h"
+int main(void) {
+    assert(ota_tag_is_newer("3.3.1", "v3.3.2"));
+    assert(ota_tag_is_newer("3.3.1", "v3.10.0"));
+    assert(ota_tag_is_newer("3.9.9", "4.0.0"));
+    assert(!ota_tag_is_newer("3.3.1", "v3.3.1"));
+    assert(!ota_tag_is_newer("3.3.1", "v3.2.9"));
+    assert(!ota_tag_is_newer("3.3.1", "v3.4.0-rc1"));
+    assert(!ota_tag_is_newer("3.3.1-dirty", "v9.0.0"));
+    assert(!ota_tag_is_newer("3.3.1", "v3.4"));
+    char tag[24];
+    assert(ota_tag_from_location("https://github.com/oumike/scheff-zello/releases/tag/v3.4.0", tag, sizeof(tag)));
+    assert(!strcmp(tag, "v3.4.0"));
+    assert(ota_tag_from_location("/oumike/scheff-zello/releases/tag/3.4.0?x=1", tag, sizeof(tag)));
+    assert(!strcmp(tag, "3.4.0"));
+    assert(!ota_tag_from_location("https://github.com/oumike/scheff-zello/releases", tag, sizeof(tag)) && !tag[0]);
+    assert(!ota_tag_from_location("https://github.com/x/releases/tag/nightly", tag, sizeof(tag)) && !tag[0]);
+    assert(!ota_tag_from_location(NULL, tag, sizeof(tag)) && !tag[0]);
+    assert(!ota_tag_from_location("/releases/tag/v1.2.3", tag, 4) && !tag[0]);
+}
+""", extra_sources=(ROOT / "main/ota_logic.c",))
+
     def test_late_wifi_still_starts_automatic_login(self):
         app = (ROOT / "main/app_main.c").read_text().split('static const char *TAG = "main";', 1)[1]
         self.run_c(COMMON + r"""
@@ -304,6 +330,7 @@ static int zello_auto_connect(void) {logins++;return ESP_OK;}
 #define crash_report_start() ((void)0)
 #define net_wifi_connect(a,b) 0
 #define web_config_start() ((void)0)
+#define ota_start() ((void)0)
 #define ptt_button_start() ((void)0)
 #define ui_start() ((void)0)
 #define display_reveal() ((void)0)

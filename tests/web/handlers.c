@@ -38,7 +38,7 @@ static int settings_writes, fail_heap, fail_open, fail_write, fail_flush, fail_c
 static int sd_mount_calls, crash_deletions;
 static int fail_settings, change_volume_on_replace, fail_auth_storage;
 static char stored_code[16];
-static httpd_uri_t routes[24];
+static httpd_uri_t routes[32];
 static size_t route_count;
 static TickType_t ticks;
 settings_t g_settings;

@@ -21,6 +21,7 @@
 #include "input_keys.h"
 #endif
 #include "net_wifi.h"
+#include "ota.h"
 #include "ptt.h"
 #include "settings.h"
 #include "ui.h"
@@ -69,6 +70,7 @@ void app_main(void)
     }
 
     if (net_err == ESP_OK) web_config_start();
+    ota_start();
 
     ptt_button_start();
     if (disp_err == ESP_OK) {

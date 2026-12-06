@@ -23,3 +23,7 @@ CONFIG_CACHE_L2_CACHE_LINE_64B=y
 # Wi-Fi lives on the ESP32-C6 coprocessor (ESP-Hosted over SDIO). We bring the
 # C6 out of reset ourselves through the XL9535 expander, so no auto-init.
 CONFIG_ESP_HOSTED_AUTO_INIT=n
+
+# The P4's bootloader sits at 0x2000 with the partition table at 0x8000: 24 KB.
+# With app rollback (OTA updates) its INFO-level messages push it past that.
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

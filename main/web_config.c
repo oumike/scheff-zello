@@ -21,6 +21,7 @@
 #include "net_wifi.h"
 #include "nvs.h"
 #include "onboard.h"
+#include "ota.h"
 #include "sdcard.h"
 #include "settings.h"
 #include "xml_util.h"
@@ -685,6 +686,20 @@ static esp_err_t h_status(httpd_req_t *req)
 #endif
     cJSON_AddStringToObject(device, "storage_on", SDCARD_ON);
     cJSON_AddStringToObject(device, "storage_from", SDCARD_FROM);
+
+    // Absent where there are no over-the-air updates (the CardputerZero
+    // updates from its app store), so the page leaves the section out.
+#if OTA_SUPPORTED
+    ota_status_t os;
+    ota_get_status(&os);
+    cJSON *ota = cJSON_AddObjectToObject(root, "ota");
+    cJSON_AddBoolToObject(ota, "layout_ok", os.layout_ok);
+    cJSON_AddStringToObject(ota, "state", ota_state_name(os.state));
+    cJSON_AddStringToObject(ota, "current", os.current);
+    cJSON_AddStringToObject(ota, "latest", os.latest);
+    cJSON_AddStringToObject(ota, "error", os.error);
+    cJSON_AddNumberToObject(ota, "percent", ota_percent(&os));
+#endif
     return send_json(req, root);
 }
 
@@ -1416,6 +1431,23 @@ static esp_err_t h_crash_delete(httpd_req_t *req)
     return send_json(req, root);
 }
 
+// POST /api/ota/check, /api/ota/install: start the job; /api/status follows it.
+static esp_err_t h_ota_check(httpd_req_t *req)
+{
+    if (check_empty_body(req, true) != ESP_OK) return ESP_FAIL;
+    if (!OTA_SUPPORTED) return send_error(req, "404 Not Found", "This device updates from its app store.");
+    if (!ota_check()) return send_error(req, "409 Conflict", "Can't check now: busy, offline, or no update slot.");
+    return send_ok(req);
+}
+
+static esp_err_t h_ota_install(httpd_req_t *req)
+{
+    if (check_empty_body(req, true) != ESP_OK) return ESP_FAIL;
+    if (!OTA_SUPPORTED) return send_error(req, "404 Not Found", "This device updates from its app store.");
+    if (!ota_install()) return send_error(req, "409 Conflict", "Can't install now: check for an update first.");
+    return send_ok(req);
+}
+
 // ---- hotspot lifetime ------------------------------------------------------
 
 // The hotspot goes as soon as station Wi-Fi has an address; from then on the
@@ -1446,7 +1478,7 @@ esp_err_t web_config_start(void)
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = WEB_CONFIG_PORT;
-    cfg.max_uri_handlers = 24;
+    cfg.max_uri_handlers = 28;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 6144;
     e = httpd_start(&s_httpd, &cfg);
@@ -1478,6 +1510,8 @@ esp_err_t web_config_start(void)
         {.uri = "/api/crash", .method = HTTP_GET, .handler = h_crash_list},
         {.uri = "/api/crash/file", .method = HTTP_GET, .handler = h_crash_file},
         {.uri = "/api/crash/delete", .method = HTTP_POST, .handler = h_crash_delete},
+        {.uri = "/api/ota/check", .method = HTTP_POST, .handler = h_ota_check},
+        {.uri = "/api/ota/install", .method = HTTP_POST, .handler = h_ota_install},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_uri_t route = uris[i];

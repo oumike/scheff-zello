@@ -4,6 +4,9 @@ name: Release
 # tests), commits VERSION, tags vX.Y.Z, publishes the factory images with
 # RELEASE_NOTES.md as the notes, builds the CardputerZero .deb from the tag and
 # attaches it, and redeploys the site so its flasher offers the new images.
+# Each board's bare app image (-ota.bin) is signed for over-the-air updates
+# with the OTA_SIGNING_KEY secret of the `release` environment (an EC P-256
+# key in PEM; its public half is main/ota_signing_pubkey.h).
 #
 # Manual only. Start it with ./scripts/release.sh, which writes the notes,
 # has you review them, commits them and dispatches this with the version. The
@@ -82,6 +85,7 @@ jobs:
     name: Publish
     needs: [ version, build ]
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     outputs:
@@ -96,6 +100,32 @@ jobs:
           pattern: firmware-*
           path: dist
           merge-multiple: true
+
+      # Before anything is tagged: an unsigned release would strand every
+      # device on its current version. The key is written outside the checkout
+      # and checked against the public key the firmware carries.
+      - name: Sign the OTA images
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "::error::The release environment has no OTA_SIGNING_KEY secret."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/ota_signing_key.pem"
+          pub="$RUNNER_TEMP/ota_signing_pub.pem"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s\n' "$OTA_SIGNING_KEY" > "$key"
+          sed -n 's/^ *"\(.*\)\\n" *\\\{0,1\}$/\1/p' main/ota_signing_pubkey.h > "$pub"
+          shopt -s nullglob
+          images=(dist/*-ota.bin)
+          [ ${#images[@]} -gt 0 ] || { echo "::error::No -ota.bin images to sign."; exit 1; }
+          for image in "${images[@]}"; do
+            openssl dgst -sha256 -sign "$key" -out "$image.sig" "$image"
+            openssl dgst -sha256 -verify "$pub" -signature "$image.sig" "$image"
+          done
 
       - name: Commit, tag and release
         env:
@@ -128,7 +158,7 @@ jobs:
           else
             echo "::warning::RELEASE_NOTES.md is empty; publishing GitHub's generated notes only."
           fi
-          gh release create "$tag" dist/*.bin --title "$tag" "${notes[@]}" --verify-tag
+          gh release create "$tag" dist/*.bin dist/*.sig --title "$tag" "${notes[@]}" --verify-tag
 
   cardputer-zero:
     # The CardputerZero runs Scheff for Zello as a Linux app: build its .deb

@@ -236,7 +236,8 @@ GitHub Actions (`.github/workflows/`):
   artifacts.
 - **Release** runs the host tests, builds every board with the new version
   (keeping each board's `firmware.elf` as a 90-day debug-symbols artifact),
-  commits `VERSION`, tags `vX.Y.Z` and publishes the images as a GitHub
+  commits `VERSION`, signs the over-the-air images, tags `vX.Y.Z` and
+  publishes the images and signatures as a GitHub
   release with `RELEASE_NOTES.md` as its notes. It then builds the
   CardputerZero `.deb` from the tag, attaches it, and redeploys the site.
   `recreate` replaces a version that is already released.
@@ -253,10 +254,13 @@ with `czdev publish --deb <deb>` from `linux/packaging`.
 - **Pages** publishes `site/` with the latest release's images and an
   esp-web-tools manifest per board (from `site/devices.json`).
   `scripts/build-site.py` splits each image around its data partitions so the
-  web flasher leaves NVS and the channel store alone.
+  web flasher leaves NVS and the channel store alone (it does write the blank
+  `otadata`, so the freshly flashed app is the one that boots).
 
 `scripts/package-firmware.py` copies a build's merged `firmware.factory.bin`
-to `dist/` after checking its bootloader and partition table offsets.
+to `dist/` after checking its bootloader and partition table offsets, and the
+bare `firmware.bin` as `scheff-zello-<env>-ota.bin` for over-the-air updates
+(see [Over-the-air updates](#over-the-air-updates)).
 
 ## Setting it up
 
@@ -451,12 +455,39 @@ drops in by repeating that trim and refreshing the file lists in its
 ### Storage
 
 ```
-nvs       24K   settings
-phy_init   4K
-factory     6M  application (~2.0 MB used)
-storage     4M  FAT, mounted at /data: zello-channels.xml
-coredump  256K  ESP-IDF core dump from the last crash
+nvs       0x9000    24K  settings
+otadata   0xF000     8K  which app slot boots
+ota_0     0x20000  5.9M  application (~2.0-2.4 MB used)
+storage   0x610000   4M  FAT, mounted at /data: zello-channels.xml
+coredump  0xA10000 256K  ESP-IDF core dump from the last crash
+ota_1     0xA50000 5.7M  the other app slot, for over-the-air updates
 ```
+
+NVS, storage and the core dump sit where the older single-app layout had
+them, so moving to this layout keeps the settings and the channel list.
+
+### Over-the-air updates
+
+Settings > About and the web config's **Firmware update** section show the
+installed version and check this repository's GitHub releases (20 s after
+Wi-Fi comes up, then daily, or on demand). Installing is always a tap or a
+click: the device downloads `scheff-zello-<board>-ota.bin` from the latest
+release straight from GitHub over HTTPS into the spare app slot, checks its
+ECDSA P-256 signature (`.sig`) against the public key built in
+(`main/ota_signing_pubkey.h`) and only then boots it. An image that doesn't
+stay up for 30 s is rolled back by the bootloader. Settings and channels are
+kept. The CardputerZero updates from its app store instead.
+
+A device still on the old single-app layout says so and needs one USB or web
+flash of a release first; after that, updates arrive over the air.
+
+The signing key is `ota_signing_key.pem` at the repository root (git-ignored;
+back it up). The **Release** workflow reads it from the `OTA_SIGNING_KEY`
+secret of the `release` environment, signs each `-ota.bin`, checks the
+signature against the committed public key, and refuses to release without
+it. Changing keys means regenerating `main/ota_signing_pubkey.h`
+(`openssl ec -in ota_signing_key.pem -pubout`), and devices on the old key
+need one USB flash.
 
 ### Crash and disconnect reports
 

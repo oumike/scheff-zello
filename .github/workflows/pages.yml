@@ -43,6 +43,8 @@ jobs:
           if gh release view --repo "$GITHUB_REPOSITORY" --json tagName,url > release.json 2>/dev/null; then
             gh release download --repo "$GITHUB_REPOSITORY" "$(jq -r .tagName release.json)" \
               --pattern 'scheff-zello-*.bin' --dir _site/firmware
+            # The over-the-air images are fetched from the release itself.
+            rm -f _site/firmware/*-ota.bin
           else
             echo "No release yet; the flasher will say so."
             : > release.json

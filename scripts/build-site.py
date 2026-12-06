@@ -11,6 +11,9 @@ flashing it whole would wipe the saved Wi-Fi and Zello settings. The manifest
 instead flashes it in parts that skip every data partition; the flasher's
 "Erase device" option still wipes everything when chosen.
 
+otadata is the exception: it is flashed (blank), so the device boots the
+freshly flashed app in ota_0 even if an over-the-air update had it on ota_1.
+
 Usage: build-site.py <gh release view json> <site dir>
 """
 
@@ -21,6 +24,7 @@ from pathlib import Path
 
 ENTRY = struct.Struct("<2sBBII16sI")
 DATA = 1
+OTADATA = 0  # subtype of the data partition that picks the app slot
 
 
 def partition_table(image):
@@ -28,18 +32,18 @@ def partition_table(image):
         if image[offset:offset + 2] == b"\xaa\x50":
             entries = []
             for at in range(offset, offset + 0xC00, ENTRY.size):
-                magic, kind, _, start, size, _, _ = ENTRY.unpack_from(image, at)
+                magic, kind, subtype, start, size, _, _ = ENTRY.unpack_from(image, at)
                 if magic != b"\xaa\x50":
                     break
-                entries.append((kind, start, size))
+                entries.append((kind, subtype, start, size))
             return entries
     raise ValueError("no partition table in the image")
 
 
 def web_parts(image):
-    """[(offset, bytes)] covering the image except its data partitions."""
-    skip = sorted((start, start + size) for kind, start, size in partition_table(image)
-                  if kind == DATA and start < len(image))
+    """[(offset, bytes)] covering the image except its data partitions (bar otadata)."""
+    skip = sorted((start, start + size) for kind, subtype, start, size in partition_table(image)
+                  if kind == DATA and subtype != OTADATA and start < len(image))
     parts, at = [], 0
     for start, end in skip + [(len(image), len(image))]:
         if start > at:

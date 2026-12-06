@@ -1,8 +1,13 @@
-# Name,   Type, SubType, Offset, Size,  Flags
-nvs,      data, nvs,     ,       24K,
-phy_init, data, phy,     ,       4K,
-factory,  app,  factory, ,       6M,
+# Name,   Type, SubType,  Offset,   Size,     Flags
+# Explicit offsets: nvs, storage and coredump stay where the single-app
+# layout had them, so settings and the channel list survive the move to OTA.
+nvs,      data, nvs,      0x9000,   0x6000,
+# Which app slot boots. Blank (0xFF) selects ota_0.
+otadata,  data, ota,      0xF000,   0x2000,
+ota_0,    app,  ota_0,    0x20000,  0x5F0000,
 # FAT with wear levelling, mounted at /data: the saved channel list.
-storage,  data, fat,     ,       4M,
+storage,  data, fat,      0x610000, 0x400000,
 # ESP-IDF core dump after a crash; the next boot copies it to the microSD card.
-coredump, data, coredump, ,       256K,
+coredump, data, coredump, 0xA10000, 0x40000,
+# The second app slot; over-the-air updates alternate between the two.
+ota_1,    app,  ota_1,    0xA50000, 0x5B0000,

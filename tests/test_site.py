@@ -28,6 +28,19 @@ class WebPartsTests(unittest.TestCase):
                          [(0, 0x9000), (0x10000, 0x8000)])
         self.assertEqual(parts[0][1][0x8000:0x8002], b"\xaa\x50")
 
+    def test_flashes_otadata_so_ota_0_boots(self):
+        image = bytearray(b"\xff" * 0x28000)
+        image[0] = 0xE9
+        table = (entry(1, 2, 0x9000, 0x6000, b"nvs") + entry(1, 0, 0xF000, 0x2000, b"otadata")
+                 + entry(0, 0x10, 0x20000, 0x5F0000, b"ota_0") + entry(1, 0x81, 0x610000, 0x400000, b"storage"))
+        image[0x8000:0x8000 + len(table)] = table
+        image[0x20000] = 0xE9
+
+        parts = build_site.web_parts(bytes(image))
+
+        self.assertEqual([(offset, len(data)) for offset, data in parts],
+                         [(0, 0x9000), (0xF000, 0x19000)])
+
 
 if __name__ == "__main__":
     unittest.main()

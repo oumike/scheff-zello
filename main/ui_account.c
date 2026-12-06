@@ -8,6 +8,7 @@
 #include "audio.h"
 #include "net_wifi.h"
 #include "onboard.h"
+#include "ota.h"
 #include "sdcard.h"
 #include "settings.h"
 #include "ui_internal.h"
@@ -113,10 +114,92 @@ static bool save_account(void)
     return true;
 }
 
+#if OTA_SUPPORTED
+// Firmware update under About: the version, what the last check found, and
+// one button that checks or, once a newer release is known, installs it.
+static lv_obj_t *s_ota_status, *s_ota_btn;
+static lv_timer_t *s_ota_timer;
+
+static void ota_refresh(lv_timer_t *t)
+{
+    if (!s_ota_status) return;
+    ota_status_t st;
+    ota_get_status(&st);
+    char text[128];
+    if (!st.layout_ok) {
+        snprintf(text, sizeof(text), "v%s. Flash a release over USB once to get updates here.", st.current);
+    } else {
+        switch (st.state) {
+        case OTA_CHECKING: snprintf(text, sizeof(text), "v%s. Checking for updates...", st.current); break;
+        case OTA_UP_TO_DATE: snprintf(text, sizeof(text), "v%s is the latest.", st.current); break;
+        case OTA_AVAILABLE: snprintf(text, sizeof(text), "v%s. %s is available.", st.current, st.latest); break;
+        case OTA_INSTALLING: {
+            int pct = ota_percent(&st);
+            if (pct >= 0) snprintf(text, sizeof(text), "Installing %s: %d%%", st.latest, pct);
+            else snprintf(text, sizeof(text), "Installing %s...", st.latest);
+            break;
+        }
+        case OTA_DONE: snprintf(text, sizeof(text), "Installed %s. Restarting...", st.latest); break;
+        case OTA_FAILED: snprintf(text, sizeof(text), "v%s. Update failed: %s", st.current, st.error); break;
+        default: snprintf(text, sizeof(text), "v%s", st.current); break;
+        }
+    }
+    if (strcmp(lv_label_get_text(s_ota_status), text)) lv_label_set_text(s_ota_status, text);
+
+    bool busy = st.state == OTA_CHECKING || st.state == OTA_INSTALLING || st.state == OTA_DONE;
+    if (!st.layout_ok || busy) lv_obj_add_state(s_ota_btn, LV_STATE_DISABLED);
+    else lv_obj_remove_state(s_ota_btn, LV_STATE_DISABLED);
+    char btn[48];
+    if (st.state == OTA_AVAILABLE) snprintf(btn, sizeof(btn), LV_SYMBOL_DOWNLOAD "  Install %s", st.latest);
+    else strlcpy(btn, LV_SYMBOL_REFRESH "  Check for updates", sizeof(btn));
+    lv_obj_t *l = lv_obj_get_child(s_ota_btn, 0);
+    if (strcmp(lv_label_get_text(l), btn)) lv_label_set_text(l, btn);
+    lv_obj_set_style_bg_color(s_ota_btn, st.state == OTA_AVAILABLE ? UI_COLOR_GO : UI_COLOR_PANEL, 0);
+}
+
+static void ota_confirmed(int index)
+{
+    if (!ota_install()) ui_modal_message("Couldn't start the update.\nCheck again first.", UI_COLOR_WARN, true, NULL);
+    ota_refresh(NULL);
+}
+
+static void ota_clicked(lv_event_t *e)
+{
+    ota_status_t st;
+    ota_get_status(&st);
+    if (st.state == OTA_AVAILABLE) {
+        static char title[64];
+        snprintf(title, sizeof(title), "Install %s?\nThe device restarts when done.", st.latest);
+        static const char *const items[] = {LV_SYMBOL_DOWNLOAD "  Install"};
+        const lv_color_t go = UI_COLOR_GO;
+        ui_modal_menu(title, items, &go, 1, ota_confirmed);
+        return;
+    }
+    if (!ota_check()) ui_modal_message(net_wifi_has_ip() ? "Busy, try again shortly." : "Not connected to Wi-Fi.",
+                                       UI_COLOR_WARN, true, NULL);
+    ota_refresh(NULL);
+}
+
+static void build_ota(lv_obj_t *col)
+{
+    s_ota_status = ui_label(col, "", UI_FONT_SMALL, UI_COLOR_MUTED);
+    lv_obj_set_width(s_ota_status, LV_PCT(100));
+    lv_label_set_long_mode(s_ota_status, LV_LABEL_LONG_WRAP);
+    s_ota_btn = ui_button(col, "", UI_COLOR_PANEL, ota_clicked, NULL);
+    ota_refresh(NULL);
+    s_ota_timer = lv_timer_create(ota_refresh, 500, NULL);
+}
+#endif
+
 void ui_account_destroy(void)
 {
     lv_obj_t *root = s_root;
     s_root = NULL;
+#if OTA_SUPPORTED
+    if (s_ota_timer) lv_timer_delete(s_ota_timer);
+    s_ota_timer = NULL;
+    s_ota_status = s_ota_btn = NULL;
+#endif
     s_wifi_ssid = s_wifi_pass = NULL;
     if (!s_onboarding) ui_wifi_scan_destroy();
     if (root) lv_obj_delete_async(root);  // a screen: deleted once the next one is up
@@ -380,6 +463,9 @@ void ui_account_edit(void)
              UI_FONT_SMALL, UI_COLOR_MUTED);
     ui_label(col, "About", UI_FONT, UI_COLOR_ACCENT);
     ui_button(col, LV_SYMBOL_LIST "  Release notes", UI_COLOR_PANEL, notes_clicked, NULL);
+#if OTA_SUPPORTED
+    build_ota(col);
+#endif
     ui_spacer(col);
 #if UI_LANDSCAPE
     // Side by side: stacked full-width buttons cost a wide screen too much height.

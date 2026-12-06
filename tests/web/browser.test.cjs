@@ -373,3 +373,20 @@ test('failed restores retain edits and allow a later save', async () => {
   await p.save();
   assert.equal(p.sent('/api/audio')[0].body.volume, 62);
 });
+
+test('firmware update section offers an available release and installs it', async () => {
+  let p = await page();
+  assert.equal(p.el('s-ota').hidden, true);
+  status.ota = {layout_ok: true, state: 'available', current: '3.3.1', latest: 'v3.4.0', error: '', percent: -1};
+  try {
+    p = await page();
+  } finally {
+    delete status.ota;
+  }
+  assert.equal(p.el('s-ota').hidden, false);
+  assert.match(p.el('otainfo').innerHTML, /v3\.4\.0/);
+  assert.equal(p.el('otainst').hidden, false);
+  assert.equal(p.el('otainst').textContent, 'Install v3.4.0');
+  await p.el('otainst').onclick();
+  assert.equal(p.sent('/api/ota/install').length, 1);
+});
