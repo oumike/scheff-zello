@@ -952,7 +952,8 @@ static esp_err_t backlight_init(void)
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = BL_BITS,
         .timer_num = BL_TIMER,
-        .freq_hz = 12000,
+        // 256 Hz as M5GFX and camillia-mt drive it; the backlight stayed dark at 12 kHz.
+        .freq_hz = 256,
         .clk_cfg = LEDC_AUTO_CLK,
     };
     ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "backlight timer");
