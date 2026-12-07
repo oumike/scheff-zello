@@ -707,8 +707,15 @@ static void handle_event(const char *command, cJSON *j)
             log_add("%s is online (%lu listening)", channel, (unsigned long)users);
             channel_list_record_join(channel);
         } else {
+            const char *error = json_str(j, "error");
+            const char *error_type = json_str(j, "error_type");
             set_state(ZELLO_LOGGING_IN, NULL);
-            log_add("%s is offline", channel);
+            if (error[0] || error_type[0]) {
+                log_add("%s is offline: %s%s%s", channel, error, error[0] && error_type[0] ? " / " : "",
+                        error_type);
+            } else {
+                log_add("%s is offline", channel);
+            }
         }
         return;
     }
