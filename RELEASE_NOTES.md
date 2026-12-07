@@ -1,7 +1,9 @@
 ### Added
-- Over-the-air updates. Settings and the web config's new Firmware update section show the installed version and check this project's GitHub releases (shortly after Wi-Fi connects, then daily, or on demand). Installing is always your choice: the update downloads straight from GitHub, its signature is checked before it is used, and if the new firmware doesn't start properly the device goes back to the previous one. Settings and channels are kept.
-- `scripts/build-upload-monitor.sh --cardputer-zero` (`-Z`) builds the CardputerZero app and installs it over ssh.
+- M5Stack Cardputer-Adv support. Install it once over USB or with the web flasher. Hold G0 (or Space on the talk screen) to talk; the keyboard moves between controls, and the web config address and access code are at the bottom of Settings.
 
 ### Changed
-- New flash layout with two app slots, needed for over-the-air updates. **Install this release once over USB or with the web flasher**; later releases can then be installed from the device. Saved settings and the channel list stay where they were and are kept.
-- The CardputerZero app is unchanged and still updates from its app store.
+- On the Cardputer-Adv, the home screen no longer shows the "In <channel> - N listening" line once you are online, to leave room for the channel list.
+- When Zello reports a channel offline, the log now says why, if Zello gives a reason.
+
+### Fixed
+- Lists scroll to the bottom when the keyboard moves to the last control, so the controls at the end of a screen can be seen.
