@@ -326,6 +326,7 @@ static bool s_space_talks;  // the space press now held down started talking
 #if CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 // The Cardputer-Adv's arrows are printed on ; . , / and need fn; with no
 // text field focused there is nothing to type, so they work without it.
+// The - and = (+) keys change the volume the same way.
 static uint32_t adv_arrow(uint32_t key)
 {
     if (focused_is(&lv_textarea_class)) return key;
@@ -334,6 +335,10 @@ static uint32_t adv_arrow(uint32_t key)
     case '.': return CP0_K_DOWN;
     case ',': return CP0_K_LEFT;
     case '/': return CP0_K_RIGHT;
+    case '-':
+    case '_': return CP0_K_VOL_DOWN;
+    case '=':
+    case '+': return CP0_K_VOL_UP;
     default: return key;
     }
 }

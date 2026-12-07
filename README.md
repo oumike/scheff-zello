@@ -142,7 +142,8 @@ implemented; it has not yet been through a long soak test on hardware.
   toggle with the latching talk setting), or hold the **G0** button on the
   top edge. The arrows are fn+; . , / (and plain ; . , / when no text field
   has focus), **`** is Esc (fn+` types it, shift+` gives ~), fn+Backspace is
-  delete, and fn+= / fn+- set the volume. Any key wakes the screensaver.
+  delete, and - / = (or +) set the volume when no text field has focus
+  (fn+- / fn+= anywhere). Any key wakes the screensaver.
 - Channel activity and the message field have a **Chat** screen of their own,
   opened from the button on the home screen, as on the CardputerZero's LCD.
 - Audio is the ES8311 codec: the MEMS microphone, and the speaker through its
