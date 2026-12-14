@@ -1,0 +1,16 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- Merged into the desktop's application menu: puts scheff-zello.desktop in a
+     Radio submenu, made here if no other app has made it.
+     The entry's Categories match none of the stock submenus, so this is its
+     only place. -->
+<Menu>
+	<Name>Applications</Name>
+	<Menu>
+		<Name>Radio</Name>
+		<Directory>scheff-zello-radio.directory</Directory>
+		<Include>
+			<Filename>scheff-zello.desktop</Filename>
+		</Include>
+	</Menu>
+</Menu>

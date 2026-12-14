@@ -10,5 +10,5 @@ Exec=/usr/share/APPLaunch/bin/scheff-zello
 Icon=/usr/share/scheff-zello/scheff-zello.png
 Terminal=false
 Type=Application
-Categories=Network;AudioVideo;
+Categories=X-Radio;
 StartupWMClass=scheff-zello

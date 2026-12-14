@@ -10,6 +10,10 @@ install(FILES packaging/icon.png DESTINATION share/APPLaunch/share/images RENAME
 # entry into ~/.local/share/applications at each start.
 install(FILES packaging/scheff-zello-desktop.desktop DESTINATION share/scheff-zello RENAME scheff-zello.desktop)
 install(FILES packaging/icon.png DESTINATION share/scheff-zello RENAME scheff-zello.png)
+# The desktop menu's Radio submenu, which the app merges into ~/.config/menus
+# at each start alongside the entry.
+install(FILES packaging/scheff-zello-radio.menu packaging/scheff-zello-radio.directory
+  DESTINATION share/scheff-zello)
 install(FILES ../LICENSE DESTINATION share/doc/scheff-zello RENAME copyright)
 
 set(CPACK_GENERATOR DEB)

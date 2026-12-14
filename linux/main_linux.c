@@ -30,7 +30,8 @@
 
 static const char *TAG = "main";
 
-#define DESKTOP_ENTRY_SRC "/usr/share/scheff-zello/scheff-zello.desktop"
+#define SHARE_DIR "/usr/share/scheff-zello/"
+#define DESKTOP_ENTRY_SRC SHARE_DIR "scheff-zello.desktop"
 
 static atomic_bool s_quit;
 static atomic_bool s_cleaned;
@@ -86,16 +87,16 @@ static bool enter_config_dir(void)
     return true;
 }
 
-// The desktop session's menu entry, copied in once so the app can be
-// started from the desktop too.
-static void install_desktop_entry(void)
+// Copies a file the package ships into $HOME/<subdir>/<name>; nothing to copy
+// when run from a build rather than the package.
+static void install_user_file(const char *src, const char *subdir, const char *name)
 {
     const char *home = getenv("HOME");
-    FILE *in = home ? fopen(DESKTOP_ENTRY_SRC, "r") : NULL;
+    FILE *in = home ? fopen(src, "r") : NULL;
     if (!in) return;
     char dir[512], path[600];
-    snprintf(dir, sizeof(dir), "%s/.local/share/applications", home);
-    snprintf(path, sizeof(path), "%s/scheff-zello.desktop", dir);
+    snprintf(dir, sizeof(dir), "%s/%s", home, subdir);
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
     FILE *out = mkdirs(dir) == 0 ? fopen(path, "w") : NULL;
     if (out) {
         char buf[1024];
@@ -104,6 +105,18 @@ static void install_desktop_entry(void)
         fclose(out);
     }
     fclose(in);
+}
+
+// The desktop session's menu entry, copied in at each start so the app can be
+// started from the desktop too, plus a Radio submenu holding it, merged into
+// the desktop's application menu.
+static void install_desktop_entry(void)
+{
+    install_user_file(DESKTOP_ENTRY_SRC, ".local/share/applications", "scheff-zello.desktop");
+    install_user_file(SHARE_DIR "scheff-zello-radio.directory", ".local/share/desktop-directories",
+                      "scheff-zello-radio.directory");
+    install_user_file(SHARE_DIR "scheff-zello-radio.menu", ".config/menus/applications-merged",
+                      "scheff-zello-radio.menu");
 }
 
 // Whether to draw into a window: always in the simulator; on the device when
