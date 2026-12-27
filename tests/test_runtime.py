@@ -51,6 +51,54 @@ class RuntimeTests(unittest.TestCase):
             result = subprocess.run([binary], cwd=directory, text=True, capture_output=True, timeout=15)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_linux_http_server_answers_consecutive_requests(self):
+        source = ROOT / "linux/compat/esp_http_server.c"
+        self.run_c(f'#include "{source}"\n' + r"""
+#include <arpa/inet.h>
+#include <assert.h>
+void esp_log_write_line(char level, const char *tag, const char *fmt, ...) {
+    (void)level; (void)tag; (void)fmt;
+}
+static esp_err_t handler(httpd_req_t *req) {return httpd_resp_sendstr(req, "ok");}
+static void expect(uint16_t port, const char *request, const char *status) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    assert(fd >= 0);
+    struct timeval timeout = {.tv_sec = 3};
+    assert(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
+    struct sockaddr_in address = {.sin_family = AF_INET, .sin_port = htons(port),
+                                  .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    assert(connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0);
+    assert(send(fd, request, strlen(request), 0) == (ssize_t)strlen(request));
+    char response[512] = {0};
+    ssize_t size = recv(fd, response, sizeof(response) - 1, 0);
+    if (size <= 0) fprintf(stderr, "no response to %s", request);
+    assert(size > 0);
+    assert(strstr(response, status));
+    close(fd);
+}
+int main(void) {
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.server_port = 0;  // any free port
+    httpd_handle_t server;
+    assert(httpd_start(&server, &config) == ESP_OK);
+    httpd_uri_t page = {.uri = "/", .method = HTTP_GET, .handler = handler};
+    httpd_uri_t unlock = {.uri = "/api/unlock", .method = HTTP_POST, .handler = handler};
+    assert(httpd_register_uri_handler(server, &page) == ESP_OK);
+    assert(httpd_register_uri_handler(server, &unlock) == ESP_OK);
+    struct sockaddr_in6 bound;
+    socklen_t length = sizeof(bound);
+    assert(getsockname(server->listen_fd, (struct sockaddr *)&bound, &length) == 0);
+    uint16_t port = ntohs(bound.sin6_port);
+    for (int i = 0; i < 2; i++) {
+        expect(port, "GET / HTTP/1.1\r\n\r\n", "200 OK");
+        expect(port, "POST /api/unlock HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}", "200 OK");
+        expect(port, "GET /api/unlock HTTP/1.1\r\n\r\n", "405 Method Not Allowed");
+        expect(port, "GET /missing HTTP/1.1\r\n\r\n", "404 Not Found");
+    }
+    assert(httpd_stop(server) == ESP_OK);
+}
+""", extra_sources=("-I", ROOT / "linux/compat"))
+
     def test_linux_nvs_concurrent_short_writes_and_durability_errors(self):
         self.run_c(r"""
 #include <assert.h>

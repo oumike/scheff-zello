@@ -350,8 +350,8 @@ static void handle_conn(struct httpd_server *s, int fd)
             match = u;
             break;
         }
-        pthread_mutex_unlock(&s->lock);
     }
+    pthread_mutex_unlock(&s->lock);
     if (!match) {
         if (path_found) send_plain_error(c, "405 Method Not Allowed", "Request method for this URI is not handled by server");
         else send_plain_error(c, "404 Not Found", "Nothing matches the given URI");
