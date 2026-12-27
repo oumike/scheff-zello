@@ -3,7 +3,8 @@ name: Release
 # Cuts a release: builds every board with the new version (after the host
 # tests), commits VERSION, tags vX.Y.Z, publishes the factory images with
 # RELEASE_NOTES.md as the notes, builds the CardputerZero .deb from the tag and
-# attaches it, and redeploys the site so its flasher offers the new images.
+# attaches it, submits it to the CardputerZero App Store (app-store.yml), and
+# redeploys the site so its flasher offers the new images.
 # Each board's bare app image (-ota.bin) is signed for over-the-air updates
 # with the OTA_SIGNING_KEY secret of the `release` environment (an EC P-256
 # key in PEM; its public half is main/ota_signing_pubkey.h).
@@ -163,8 +164,7 @@ jobs:
   cardputer-zero:
     # The CardputerZero runs Scheff for Zello as a Linux app: build its .deb
     # natively on arm64 from the release tag and attach it to the release
-    # published above. It goes to the CardputerZero App Store from there with
-    # `czdev publish` (linux/packaging).
+    # published above. The app-store job submits it from there.
     name: CardputerZero .deb
     needs: publish
     runs-on: ubuntu-24.04-arm
@@ -185,6 +185,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.publish.outputs.tag }}
         run: gh release upload "$TAG" dist/*.deb --clobber
+
+  app-store:
+    needs: [ publish, cardputer-zero ]
+    uses: ./.github/workflows/app-store.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    # For the called job to see its `store` environment's secret.
+    secrets: inherit
 
   pages:
     needs: publish

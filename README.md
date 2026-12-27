@@ -270,7 +270,8 @@ GitHub Actions (`.github/workflows/`):
   commits `VERSION`, signs the over-the-air images, tags `vX.Y.Z` and
   publishes the images and signatures as a GitHub
   release with `RELEASE_NOTES.md` as its notes. It then builds the
-  CardputerZero `.deb` from the tag, attaches it, and redeploys the site.
+  CardputerZero `.deb` from the tag, attaches it, submits it to the
+  CardputerZero App Store, and redeploys the site.
   `recreate` replaces a version that is already released.
 
 Cut a release with `scripts/release.sh`. It asks for the version, drafts
@@ -280,8 +281,14 @@ and pushes it, and dispatches **Release**. `--notes-only` just writes the
 notes; `--use-committed-notes` publishes them as they stand; `--force`
 re-cuts an existing version. The firmware embeds `RELEASE_NOTES.md` and shows
 it under Settings > Release notes, so the device and the release say the same
-thing. After the release, publish the `.deb` to the CardputerZero App Store
-with `czdev publish --deb <deb>` from `linux/packaging`.
+thing.
+
+- **App Store** opens the pull request on `CardputerZero/packages` with
+  `czdev publish`, after every release or by hand for a released tag
+  (`gh workflow run app-store.yml -f tag=v5.0.1`). It signs in with the `store`
+  environment's `CZDEV_CREDENTIALS` secret, the maintainer's
+  `~/.czdev/credentials`. If that token is revoked, run `czdev login`, then
+  `gh secret set CZDEV_CREDENTIALS --env store < ~/.czdev/credentials`.
 - **Pages** publishes `site/` with the latest release's images and an
   esp-web-tools manifest per board (from `site/devices.json`).
   `scripts/build-site.py` splits each image around its data partitions so the
