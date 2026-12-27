@@ -4,3 +4,4 @@ Exec=/usr/share/APPLaunch/bin/scheff-zello
 Terminal=false
 Icon=share/images/scheff-zello.png
 Type=Application
+X-Gh0st-Background=true

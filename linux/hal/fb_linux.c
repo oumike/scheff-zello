@@ -37,6 +37,7 @@ static int s_fb_w, s_fb_h, s_bpp;
 static struct fb_bitfield s_red, s_green, s_blue;
 static uint16_t s_kept[UI_W * UI_H];  // the last frame, for fb_dark(false)
 static bool s_dark;
+static bool s_behind;
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -164,7 +165,7 @@ void fb_push(const uint16_t *frame, int y0, int y1)
     if (y1 <= y0) return;
     pthread_mutex_lock(&s_lock);
     memcpy(&s_kept[(size_t)y0 * UI_W], frame + (size_t)y0 * UI_W, (size_t)(y1 - y0) * UI_W * 2);
-    if (s_mem && !s_dark) blit_ui(frame, y0, y1);
+    if (s_mem && !s_dark && !s_behind) blit_ui(frame, y0, y1);
     pthread_mutex_unlock(&s_lock);
 }
 
@@ -173,8 +174,22 @@ void fb_dark(bool on)
     pthread_mutex_lock(&s_lock);
     if (s_dark != on) {
         s_dark = on;
-        if (s_mem) {
+        if (s_mem && !s_behind) {
             if (on) blit(NULL, 0, s_fb_h);
+            else blit_ui(s_kept, 0, UI_H);
+        }
+    }
+    pthread_mutex_unlock(&s_lock);
+}
+
+void fb_set_behind(bool behind)
+{
+    pthread_mutex_lock(&s_lock);
+    if (s_behind != behind) {
+        s_behind = behind;
+        // Back in front: all of it, whatever was drawn here meanwhile.
+        if (!behind && s_mem) {
+            if (s_dark) blit(NULL, 0, s_fb_h);
             else blit_ui(s_kept, 0, UI_H);
         }
     }
@@ -185,7 +200,7 @@ void fb_close(void)
 {
     pthread_mutex_lock(&s_lock);
     if (s_mem) {
-        blit(NULL, 0, s_fb_h);
+        if (!s_behind) blit(NULL, 0, s_fb_h);
         munmap(s_base, s_mem_len);
         close(s_fd);
         s_base = NULL;
@@ -200,6 +215,7 @@ void fb_close(void)
 bool fb_open(void) { return false; }
 void fb_push(const uint16_t *frame, int y0, int y1) { (void)frame; (void)y0; (void)y1; }
 void fb_dark(bool on) { (void)on; }
+void fb_set_behind(bool behind) { (void)behind; }
 void fb_close(void) {}
 
 #endif

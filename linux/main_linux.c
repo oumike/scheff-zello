@@ -47,7 +47,7 @@ void linux_app_before_exit(void)
     cp0_keys_stop();
     if (!hal_windowed()) {
         fb_close();
-        hal_backlight_restore();
+        if (!hal_display_behind()) hal_backlight_restore();
     }
     if (s_lock_fd >= 0) close(s_lock_fd);
     s_lock_fd = -1;
@@ -158,6 +158,7 @@ static void *app_thread(void *arg)
     web_config_start();
     ui_start();
     display_reveal();
+    if (!hal_windowed()) gh0st_link_start();
 
     if (!g_settings.username[0]) ESP_LOGW(TAG, "no Zello account configured: set it up on screen or in the web config");
 

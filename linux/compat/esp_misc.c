@@ -18,6 +18,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
+#include "hal/linux_hal.h"
 #include "linux_app.h"
 
 static struct timespec s_start;
@@ -82,6 +83,7 @@ void esp_restart(void)
 {
     ESP_LOGI("system", "restarting");
     linux_app_before_exit();
+    gh0st_link_keep_for_exec();
     if (s_exe[0] && s_argv) execv(s_exe, s_argv);
     _exit(0);
 }

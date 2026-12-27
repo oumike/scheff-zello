@@ -113,6 +113,7 @@ add_executable(scheff-zello
   hal/cp0_keys.c
   hal/display_linux.c
   hal/fb_linux.c
+  hal/gh0st_link.c
   hal/net_linux.c
   hal/sdl_window.c
   ${MAIN}/channel_list.c

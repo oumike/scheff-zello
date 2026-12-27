@@ -19,10 +19,18 @@ void cp0_keys_push(uint32_t key, bool down);
 void cp0_keys_set_focus(bool focused);  // window mode: the window has focus
 bool cp0_keys_quit_requested(void);     // Esc held for 3 seconds
 void cp0_keys_stop(void);
+// Behind other apps: keys are theirs, and what was held is let go.
+void cp0_keys_set_behind(bool behind);
+
+// ---- Gh0st OS's shell (gh0st_link.c) ----
+void gh0st_link_start(void);          // after the display, keys and Zello are up
+void gh0st_link_keep_for_exec(void);  // before esp_restart() execs the app again
 
 // ---- the display (display_linux.c) ----
 void hal_display_choose(bool window);  // before display_init()
 void hal_display_stop(void);
+void hal_display_set_behind(bool behind);  // off the panel and its backlight
+bool hal_display_behind(void);
 void hal_backlight_step(int delta);    // the brightness keys
 
 // ---- backlight (board_linux.c) ----
@@ -57,4 +65,5 @@ void sdlwin_set_cursor(sdlwin_cursor_t cursor);
 bool fb_open(void);
 void fb_push(const uint16_t *frame, int y0, int y1);
 void fb_dark(bool on);
+void fb_set_behind(bool behind);  // another app has the panel
 void fb_close(void);

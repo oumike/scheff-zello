@@ -28,6 +28,8 @@ static atomic_int s_w = DISPLAY_LCD_H_RES, s_h = DISPLAY_LCD_V_RES;
 
 static atomic_int s_level = 0;  // dark until display_reveal()
 static atomic_bool s_lit = true;
+static pthread_mutex_t s_apply_lock = PTHREAD_MUTEX_INITIALIZER;
+static bool s_behind;  // s_apply_lock held
 
 #define BRIGHTNESS_DEFAULT 255
 
@@ -185,7 +187,7 @@ static void *lvgl_thread(void *arg)
 
 // The window dims; on the LCD it is the backlight, or without one a black
 // framebuffer.
-static void apply(void)
+static void apply_locked(void)
 {
     int level = atomic_load(&s_level);
     bool dark = !atomic_load(&s_lit) || level == 0;
@@ -196,6 +198,31 @@ static void apply(void)
     } else {
         fb_dark(dark);
     }
+}
+
+static void apply(void)
+{
+    pthread_mutex_lock(&s_apply_lock);
+    if (!s_behind) apply_locked();
+    pthread_mutex_unlock(&s_apply_lock);
+}
+
+void hal_display_set_behind(bool behind)
+{
+    if (s_window) return;
+    pthread_mutex_lock(&s_apply_lock);
+    s_behind = behind;
+    fb_set_behind(behind);
+    if (!behind) apply_locked();
+    pthread_mutex_unlock(&s_apply_lock);
+}
+
+bool hal_display_behind(void)
+{
+    pthread_mutex_lock(&s_apply_lock);
+    bool behind = s_behind;
+    pthread_mutex_unlock(&s_apply_lock);
+    return behind;
 }
 
 esp_err_t display_init(void)

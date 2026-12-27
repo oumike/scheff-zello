@@ -99,6 +99,71 @@ int main(void) {
 }
 """, extra_sources=("-I", ROOT / "linux/compat"))
 
+    def test_linux_gh0st_link_keeps_screen_on_and_runs_quietly_behind(self):
+        keys, link = ROOT / "linux/hal/cp0_keys.c", ROOT / "linux/hal/gh0st_link.c"
+        self.run_c(f'#include <time.h>\n#include "{keys}"\n#define TAG LINK_TAG\n#include "{link}"\n' + r"""
+#include <assert.h>
+#include <stdarg.h>
+#include <unistd.h>
+static atomic_bool behind, talking;
+void esp_log_write_line(char level, const char *tag, const char *fmt, ...) {
+    (void)level; (void)tag; (void)fmt;
+}
+void hal_display_set_behind(bool on) {atomic_store(&behind, on);}
+void hal_backlight_step(int delta) {(void)delta;}
+bool hal_windowed(void) {return false;}
+void zello_set_ptt(bool on) {atomic_store(&talking, on);}
+static void expect(int fd, const char *want) {
+    char got[64] = {0};
+    assert(recv(fd, got, sizeof(got) - 1, 0) > 0);
+    if (strcmp(got, want)) fprintf(stderr, "got %s, want %s\n", got, want);
+    assert(!strcmp(got, want));
+}
+static void say(int fd, const char *text) {assert(send(fd, text, strlen(text), 0) > 0);}
+int main(void) {
+    cp0_key_event_t ev;
+    gh0st_link_start();  // no shell: nothing happens
+    assert(s_fd < 0);
+    int pair[2];
+    assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, pair) == 0);
+    struct timeval timeout = {.tv_sec = 3};
+    setsockopt(pair[0], SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    char number[16];
+    snprintf(number, sizeof(number), "%d", pair[1]);
+    setenv("GH0ST_SHELL_FD", number, 1);
+    gh0st_link_start();
+    assert(fcntl(pair[1], F_GETFD) & FD_CLOEXEC);
+    expect(pair[0], "hello\t5");
+    expect(pair[0], "awake\t1");
+
+    // Shift and the talk key are down, and more is typed, when it goes behind.
+    feed_mods(K_LEFTSHIFT, 1, 0, hal_now_ms());
+    feed_mods(K_SPACE, 1, 0, hal_now_ms());
+    assert(cp0_keys_next(&ev) && ev.key == CP0_K_SPACE && ev.down);
+    atomic_store(&talking, true);
+    feed_mods(K_A, 1, 0, hal_now_ms());
+    say(pair[0], "hello\t5\tbar");
+    say(pair[0], "unknown\tx");
+    say(pair[0], "pause");
+    expect(pair[0], "paused");
+    assert(atomic_load(&behind) && !atomic_load(&talking));
+    assert(cp0_keys_next(&ev) && ev.key == CP0_K_SPACE && !ev.down);
+    assert(!cp0_keys_next(&ev));
+    feed_mods(K_SPACE, 1, 0, hal_now_ms());  // typed in another app
+    assert(!cp0_keys_next(&ev));
+
+    say(pair[0], "resume");
+    expect(pair[0], "awake\t1");
+    assert(!atomic_load(&behind));
+    assert(cp0_keys_next(&ev) && ev.key == CP0_K_SPACE && !ev.down);
+    feed_mods(K_A, 1, 0, hal_now_ms());
+    assert(cp0_keys_next(&ev) && ev.key == 'a');  // shift was let go
+    gh0st_link_keep_for_exec();
+    assert(!(fcntl(pair[1], F_GETFD) & FD_CLOEXEC));
+    return 0;
+}
+""", extra_sources=("-I", ROOT / "linux/compat", "-I", ROOT / "linux/hal", "-I", ROOT / "linux", "-D_GNU_SOURCE"))
+
     def test_linux_nvs_concurrent_short_writes_and_durability_errors(self):
         self.run_c(r"""
 #include <assert.h>

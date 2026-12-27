@@ -30,6 +30,7 @@ static const char *TAG = "keys";
 // Linux evdev codes (linux/input-event-codes.h), spelled out so the
 // simulator needs no Linux headers.
 enum {
+    K_LET_GO = 0,  // not a key: every key and modifier is up
     K_ESC = 1, K_1 = 2, K_0 = 11, K_MINUS = 12, K_EQUAL = 13, K_BACKSPACE = 14, K_TAB = 15,
     K_Q = 16, K_W, K_E, K_R, K_T, K_Y, K_U, K_I, K_O, K_P,
     K_ENTER = 28, K_LEFTCTRL = 29,
@@ -66,7 +67,7 @@ static raw_key_t s_raw[RAW_LEN];
 static unsigned s_raw_head, s_raw_len;
 static pthread_mutex_t s_raw_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static atomic_bool s_running, s_focused, s_quit;
+static atomic_bool s_running, s_focused, s_quit, s_behind;
 
 // The keymap's state: touched only from cp0_keys_next() (the LVGL thread).
 static bool s_lshift, s_rshift, s_fn, s_ctrl, s_esc_down;
@@ -110,7 +111,17 @@ void cp0_keys_push(uint32_t key, bool down)
 static void feed_mods(uint16_t code, uint8_t value, uint8_t mods, uint32_t ms)
 {
     pthread_mutex_lock(&s_raw_lock);
-    if (s_raw_len < RAW_LEN) s_raw[(s_raw_head + s_raw_len++) % RAW_LEN] = (raw_key_t){code, value, mods, ms};
+    if (!atomic_load(&s_behind) && s_raw_len < RAW_LEN) s_raw[(s_raw_head + s_raw_len++) % RAW_LEN] = (raw_key_t){code, value, mods, ms};
+    pthread_mutex_unlock(&s_raw_lock);
+}
+
+void cp0_keys_set_behind(bool behind)
+{
+    pthread_mutex_lock(&s_raw_lock);
+    atomic_store(&s_behind, behind);
+    s_ready_len = 0;
+    s_raw_len = 1;
+    s_raw[s_raw_head] = (raw_key_t){.code = K_LET_GO, .ms = hal_now_ms()};
     pthread_mutex_unlock(&s_raw_lock);
 }
 
@@ -284,6 +295,12 @@ static bool press(const raw_key_t *in, cp0_key_event_t *out)
 
 static bool feed(const raw_key_t *in, cp0_key_event_t *out)
 {
+    if (in->code == K_LET_GO) {
+        s_lshift = s_rshift = s_fn = s_ctrl = s_esc_down = false;
+        s_held_code = 0;
+        *out = (cp0_key_event_t){CP0_K_SPACE, false};
+        return true;
+    }
     if (s_esc_down && in->ms - s_esc_ms >= QUIT_HOLD_MS) atomic_store(&s_quit, true);
     bool down = in->value == 1, up = in->value == 0;
     switch (in->code) {
@@ -419,6 +436,13 @@ static void *reader_thread(void *arg)
     bool told = false, grabbed = false;
     const bool window = hal_windowed();
     while (atomic_load(&s_running)) {
+        if (atomic_load(&s_behind)) {
+            // Closed, so nothing typed elsewhere waits here for the return.
+            if (fd >= 0) close(fd);
+            fd = -1;
+            usleep(50 * 1000);
+            continue;
+        }
         if (fd < 0) {
             fd = open_keyboard(path, sizeof(path));
             if (fd < 0) {
