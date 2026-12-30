@@ -59,6 +59,7 @@ const char *esp_err_to_name(esp_err_t code)
     case ESP_ERR_INVALID_VERSION: return "ESP_ERR_INVALID_VERSION";
     case ESP_ERR_NVS_NOT_INITIALIZED: return "ESP_ERR_NVS_NOT_INITIALIZED";
     case ESP_ERR_NVS_NOT_FOUND: return "ESP_ERR_NVS_NOT_FOUND";
+    case ESP_ERR_NVS_TYPE_MISMATCH: return "ESP_ERR_NVS_TYPE_MISMATCH";
     case ESP_ERR_NVS_INVALID_LENGTH: return "ESP_ERR_NVS_INVALID_LENGTH";
     default: return "UNKNOWN ERROR";
     }
