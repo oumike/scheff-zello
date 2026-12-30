@@ -659,3 +659,114 @@ int main(void) {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OledLogicTests(unittest.TestCase):
+    """The Waveshare LR1121 OLED UI's timing rules (main/oled_logic.c)."""
+
+    run_c = RuntimeTests.run_c
+
+    def check(self, body):
+        self.run_c('#include <assert.h>\n#include "oled_logic.h"\nint main(void) {\n' + body + "\nreturn 0;\n}\n",
+                   extra_sources=(ROOT / "main/oled_logic.c",))
+
+    def test_short_and_long_press(self):
+        self.check(r"""
+            for (uint32_t t0 = 0; t0 != 2; t0++) {
+                uint32_t base = t0 ? 0xFFFFFFFFu - 500 : 0;
+                btn_t b = {0};
+                assert(btn_poll(&b, true, base) == BTN_NONE);
+                assert(btn_poll(&b, false, base + 999) == BTN_SHORT);
+                assert(btn_poll(&b, true, base + 2000) == BTN_NONE);
+                assert(btn_poll(&b, true, base + 2999) == BTN_NONE);
+                assert(btn_poll(&b, true, base + 3000) == BTN_LONG);
+                assert(btn_poll(&b, true, base + 4000) == BTN_NONE);
+                assert(btn_poll(&b, false, base + 4010) == BTN_NONE);
+            }
+        """)
+
+    def test_pwr_held_at_boot(self):
+        self.check(r"""
+            pwr_key_t k;
+            pwr_key_init(&k, 0, 0);
+            for (uint32_t t = 0; t < 1500; t += 10) assert(!pwr_key_down(&k, 0, t));
+            for (uint32_t t = 1500; t <= 3500; t += 10) assert(!pwr_key_down(&k, 1, t));
+            assert(pwr_key_down(&k, 0, 3600));
+            assert(!pwr_key_down(&k, 1, 3700));
+        """)
+
+    def test_pwr_idle_at_boot(self):
+        self.check(r"""
+            pwr_key_t k;
+            pwr_key_init(&k, 1, 0);
+            for (uint32_t t = 0; t <= 2000; t += 10) assert(!pwr_key_down(&k, 1, t));
+            assert(pwr_key_down(&k, 0, 2100));
+        """)
+
+    def test_saver_timeout(self):
+        self.check(r"""
+            for (int w = 0; w < 2; w++) {
+                uint32_t base = w ? 0xFFFFFFFFu - 500 : 0;
+                oled_saver_t s;
+                oled_saver_init(&s, base);
+                assert(oled_saver_lit(&s, base + 59999));
+                assert(!oled_saver_lit(&s, base + 60000));
+                oled_saver_button(&s, base + 70000);
+                assert(oled_saver_lit(&s, base + 70001));
+                assert(!oled_saver_lit(&s, base + 130000));
+            }
+        """)
+
+    def test_busy_channel_cannot_hold_screen(self):
+        self.check(r"""
+            oled_saver_t s;
+            oled_saver_init(&s, 0);
+            oled_saver_receiving(&s, true, 30000);
+            assert(oled_saver_lit(&s, 150000));
+            oled_saver_receiving(&s, false, 200000);
+            assert(oled_saver_lit(&s, 200000 + 59999));
+            assert(!oled_saver_lit(&s, 200000 + 60000));
+            oled_saver_receiving(&s, true, 300000);
+            assert(oled_saver_lit(&s, 300001));
+            oled_saver_force_off(&s);
+            assert(!oled_saver_lit(&s, 300002));
+            oled_saver_receiving(&s, false, 310000);
+            assert(!oled_saver_lit(&s, 310001));
+            oled_saver_receiving(&s, true, 320000);
+            assert(oled_saver_lit(&s, 320001));
+            oled_saver_force_off(&s);
+            oled_saver_button(&s, 330000);
+            assert(oled_saver_lit(&s, 330001));
+        """)
+
+    def test_wifi_fallback(self):
+        self.check(r"""
+            wifi_fallback_t w = {0};
+            assert(!wifi_fallback_poll(&w, true, false, 0));
+            assert(!wifi_fallback_poll(&w, true, false, 59999));
+            assert(wifi_fallback_poll(&w, true, false, 60000));
+            assert(!wifi_fallback_poll(&w, true, false, 60010));
+            assert(!wifi_fallback_poll(&w, true, true, 70000));
+            assert(!wifi_fallback_poll(&w, true, false, 80000));
+            assert(!wifi_fallback_poll(&w, true, false, 139999));
+            assert(wifi_fallback_poll(&w, true, false, 140000));
+            wifi_fallback_t n = {0};
+            for (uint32_t t = 0; t < 300000; t += 1000) assert(!wifi_fallback_poll(&n, false, false, t));
+        """)
+
+    def test_combo_swallows_buttons(self):
+        self.check(r"""
+            combo_t c = {0};
+            btn_t menu = {0}, boot = {0};
+            int fired = 0;
+            for (uint32_t t = 0; t <= 4000; t += 10) {
+                bool down = t < 4000;
+                if (combo_poll(&c, down, down, t)) fired++;
+                if (combo_engaged(&c)) {btn_swallow(&menu); btn_swallow(&boot);}
+                assert(btn_poll(&menu, down, t) == BTN_NONE);
+                assert(btn_poll(&boot, down, t) == BTN_NONE);
+            }
+            assert(fired == 1);
+            assert(btn_poll(&menu, true, 5000) == BTN_NONE);
+            assert(btn_poll(&menu, false, 5100) == BTN_SHORT);
+        """)
