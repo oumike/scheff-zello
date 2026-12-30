@@ -25,7 +25,8 @@ static const char *TAG = "ptt";
 //
 // Nothing talks while the screensaver is up or the screen is dark, and a press
 // that was down then has to be let go first: on the T-Deck the same click,
-// held, is what wakes the screen.
+// held, is what wakes the screen. The Waveshare LR1121's PTT is a talk button
+// only, so there it wakes the OLED and talks.
 #ifdef BOARD_PTT_BUTTON
 static void ptt_task(void *arg)
 {
@@ -34,10 +35,17 @@ static void ptt_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(10));
         bool now = gpio_get_level(BOARD_PTT_BUTTON) == 0;
+#if CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
+        // A dedicated talk button: it wakes the OLED and talks at once.
+        static bool s_raw_down;
+        if (now && !s_raw_down) ui_oled_wake();
+        s_raw_down = now;
+#else
         static bool s_blocked;
         if (ui_saver_active()) s_blocked = true;
         else if (!now) s_blocked = false;
         if (s_blocked) now = false;
+#endif
 #if CONFIG_ZELLO_BOARD_TDECK
         static bool s_raw_was;
         if (now && !s_raw_was && !input_keys_talk_active()) ESP_LOGI(TAG, "button ignored: not on the home screen");

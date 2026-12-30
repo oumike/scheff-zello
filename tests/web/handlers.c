@@ -38,6 +38,9 @@ static int settings_writes, fail_heap, fail_open, fail_write, fail_flush, fail_c
 static int sd_mount_calls, crash_deletions;
 static int fail_settings, change_volume_on_replace, fail_auth_storage;
 static char stored_code[16];
+static bool ap_on, sta_has_ip;
+static int ap_stops;
+static void (*last_task)(void *);
 static httpd_uri_t routes[32];
 static size_t route_count;
 static TickType_t ticks;
@@ -772,6 +775,28 @@ static int test_xml_vibrate(void)
     return 0;
 }
 
+// A hotspot started on request (the Waveshare LR1121's Wi-Fi fallback or
+// its MENU+BOOT combo) outlives onboarding saves while Wi-Fi has an IP; only
+// its owner stops it. The onboarding hotspot still stops as before.
+static int test_hotspot_on_request(void)
+{
+    CHECK(web_config_hotspot_start() == ESP_OK && ap_on);
+    sta_has_ip = true;
+    last_task = NULL;
+    onboard_changed();
+    if (last_task) last_task(NULL);
+    CHECK(ap_on && ap_stops == 0);
+    web_config_hotspot_stop();
+    CHECK(!ap_on && ap_stops == 1);
+
+    ap_on = true;  // the onboarding hotspot
+    onboard_changed();
+    CHECK(last_task != NULL);
+    last_task(NULL);
+    CHECK(!ap_on && ap_stops == 2);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -795,6 +820,7 @@ int main(int argc, char **argv)
     if (!strcmp(name, "current-identity")) return test_current_identity();
     if (!strcmp(name, "xml-settings")) return test_settings_xml(false);
     if (!strcmp(name, "json-vibrate")) return test_json_vibrate();
+    if (!strcmp(name, "hotspot-on-request")) return test_hotspot_on_request();
     if (!strcmp(name, "yaml-vibrate")) return test_yaml_vibrate();
     if (!strcmp(name, "xml-vibrate")) return test_xml_vibrate();
     if (!strcmp(name, "xml-empty-channels")) return test_settings_xml(true);
@@ -1056,7 +1082,8 @@ const char *esp_err_to_name(esp_err_t err) {(void)err; return "test error";}
 int xTaskCreate(void (*entry)(void *), const char *name, unsigned stack,
                 void *arg, unsigned priority, void *handle)
 {
-    (void)entry; (void)name; (void)stack; (void)arg; (void)priority; (void)handle;
+    (void)name; (void)stack; (void)arg; (void)priority; (void)handle;
+    last_task = entry;
     return pdPASS;
 }
 void vTaskDelay(TickType_t delay) {ticks += delay;}
@@ -1108,11 +1135,11 @@ void zello_get_log(char *out, size_t size) {if (size) out[0] = 0;}
 esp_err_t zello_send_text(const char *text) {(void)text; return ESP_OK;}
 esp_err_t net_wifi_connect(const char *ssid, const char *pass) {(void)ssid; (void)pass; return ESP_OK;}
 bool net_wifi_sta_ip(char *out, size_t size) {if (size) out[0] = 0; return false;}
-bool net_wifi_ap_active(void) {return false;}
-bool net_wifi_has_ip(void) {return false;}
+bool net_wifi_ap_active(void) {return ap_on;}
+bool net_wifi_has_ip(void) {return sta_has_ip;}
 const char *net_wifi_ap_ssid(void) {return "";}
-void net_wifi_ap_stop(void) {}
-esp_err_t net_wifi_ap_start(void) {return ESP_OK;}
+void net_wifi_ap_stop(void) {ap_on = false; ap_stops++;}
+esp_err_t net_wifi_ap_start(void) {ap_on = true; return ESP_OK;}
 int net_wifi_scan(net_wifi_ap_t *aps, int max) {(void)aps; (void)max; return 0;}
 net_join_result_t net_wifi_join(const char *ssid, const char *pass, uint32_t timeout)
 {
