@@ -18,6 +18,9 @@
 //    power) and the INA226 battery monitor.
 //  - M5Stack Cardputer-Adv (ESP32-S3): the I2C bus (keyboard, codec), the
 //    LCD's and the microSD slot's SPI buses, and the battery divider.
+//  - Waveshare ESP32-S3-LR1121-OLED-1.54 (ESP32-S3): the I2C bus (OLED,
+//    codecs, fuel gauge), the buttons, the speaker amplifier and the
+//    vibration motor.
 // The boards are told apart by CONFIG_ZELLO_BOARD_* (Kconfig).
 
 #include <stdbool.h>
@@ -206,6 +209,59 @@ esp_err_t board_wake_button(bool *pressed);
 spi_host_device_t board_spi_host(void);
 spi_host_device_t board_sd_spi_host(void);
 
+#elif CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
+
+// Pins as Waveshare's docs/hardware.md, schematic and factory demo. The
+// LR1121 radio and the RTC are unused.
+
+// One I2C bus: SSD1309 OLED (0x3C), ES8311 DAC (0x18), ES7210 mic ADC (0x40),
+// PCF85063A RTC (0x51), BQ27220 fuel gauge (0x55).
+#define BOARD_I2C_SDA 13
+#define BOARD_I2C_SCL 14
+#define BOARD_OLED_ADDR 0x3C
+
+// Audio on I2S0: ES8311 DAC into the NS4150B amplifier, and ES7210 ADC from
+// the two microphones (MIC1, MIC2; MIC3 is the speaker looped back, never a
+// microphone), sharing the clocks. Both are I2S slaves.
+#define BOARD_I2S_MCLK 17
+#define BOARD_I2S_BCLK 18
+#define BOARD_I2S_WS   21
+#define BOARD_I2S_DOUT 16  // S3 -> ES8311
+#define BOARD_I2S_DIN  15  // ES7210 -> S3
+#define BOARD_ES8311_ADDR 0x18
+#define BOARD_ES7210_ADDR 0x40
+#define BOARD_PA_EN       8  // NS4150B enable, high = on
+
+// Vibration motor through a MOSFET, high = on.
+#define BOARD_VIBRATE 9
+
+// microSD on SDMMC, 1-bit.
+#define BOARD_SD_CLK 12
+#define BOARD_SD_CMD 10
+#define BOARD_SD_D0  11
+
+#define BOARD_LORA_CS 42  // held high so the (unused) radio stays quiet
+
+// Buttons. BOOT (also the strap), MENU and PTT are active low and need the
+// internal pull-ups. PWR has an external pull-up and its polarity is not
+// documented reliably (ui_oled.c learns it); held 3 s it is the hardware power
+// switch.
+#define BOARD_BOOT_BUTTON 0
+#define BOARD_MENU_BUTTON 5
+#define BOARD_PTT_BUTTON  6
+#define BOARD_PWR_BUTTON  4
+
+// A short buzz: level is a settings_vibrate_t (off, light, medium, strong).
+// Returns at once; a timer ends the pulse. OFF does nothing.
+esp_err_t board_vibrate(uint8_t level);
+
+// True while the fuel gauge reports current flowing into the battery.
+bool board_charging(void);
+
+// microSD card supply: none is switched; a no-op so sdcard.c's SDMMC code
+// reads the same as on the Wio Tracker L2.
+esp_err_t board_sd_power(bool on);
+
 #elif CONFIG_ZELLO_BOARD_TDECK
 
 #include "driver/spi_common.h"
@@ -271,12 +327,13 @@ spi_host_device_t board_spi_host(void);
 esp_err_t board_init(void);
 
 // Audio power. On the T-Display-P4, the shared OUT_5V domain (NS4150B speaker
-// amp and the ES8311 analog supply); on the Wio Tracker L2, the Tanmatsu and
-// the Tab5 the speaker amplifier; on the T-Deck audio is always powered.
+// amp and the ES8311 analog supply); on the Wio Tracker L2, the Tanmatsu, the
+// Tab5 and the Waveshare LR1121 the speaker amplifier; on the T-Deck audio is
+// always powered.
 esp_err_t board_audio_power(bool on);
 
 // Reads the battery state of charge (0-100%): the BQ27220 gauge on the
-// T-Display-P4, the coprocessor's estimate on the Tanmatsu, an estimate from
+// T-Display-P4 and the Waveshare LR1121, the coprocessor's estimate on the Tanmatsu, an estimate from
 // the cell voltage on the ESP32-S3 boards and the Tab5.
 esp_err_t board_battery_percent(uint8_t *percent);
 

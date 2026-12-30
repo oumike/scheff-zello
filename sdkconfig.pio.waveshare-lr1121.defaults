@@ -1,0 +1,9 @@
+# Waveshare ESP32-S3-LR1121-OLED-1.54: picks the board on top of the ESP32-S3
+# settings in sdkconfig.defaults.esp32s3 (16 MB flash, 8 MB octal PSRAM).
+CONFIG_ZELLO_BOARD_WAVESHARE_LR1121=y
+
+# The 128x64 one-bit OLED: LVGL's bitmap fonts, which stay crisp without
+# anti-aliasing.
+CONFIG_LV_FONT_UNSCII_8=y
+CONFIG_LV_FONT_UNSCII_16=y
+CONFIG_LV_FONT_DEFAULT_UNSCII_8=y

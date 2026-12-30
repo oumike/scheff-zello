@@ -47,12 +47,13 @@ static esp_err_t card_mount(sdmmc_card_t **card)
     return err;
 }
 
-#elif CONFIG_ZELLO_BOARD_WIO_TRACKER_L2
+#elif CONFIG_ZELLO_BOARD_WIO_TRACKER_L2 || CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
 
 #include "driver/sdmmc_host.h"
 
 // SDMMC slot 1 in 1-bit mode, routed through the GPIO matrix, with the
-// card's supply switched on the expander.
+// card's supply switched on the expander (the Wio Tracker L2; always on on the
+// Waveshare LR1121).
 static esp_err_t card_mount(sdmmc_card_t **card)
 {
     esp_err_t err = board_sd_power(true);
