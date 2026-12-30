@@ -3,8 +3,9 @@
 **Scheff for Zello** (`scheff-zello`) is a [Zello](https://zello.com) push-to-talk client for the **LilyGO T-Display-P4**
 (ESP32-P4 + ESP32-C6), the **LilyGO T-Deck / T-Deck Plus** (ESP32-S3), the
 **Seeed Wio Tracker L2** (ESP32-S3), the **Nicolai Electronics Tanmatsu**
-(ESP32-P4 + ESP32-C6), the **M5Stack Tab5** (ESP32-P4 + ESP32-C6) and the
-**M5Stack Cardputer-Adv** (ESP32-S3), built on ESP-IDF with an LVGL UI.
+(ESP32-P4 + ESP32-C6), the **M5Stack Tab5** (ESP32-P4 + ESP32-C6), the
+**M5Stack Cardputer-Adv** (ESP32-S3) and the **Waveshare
+ESP32-S3-LR1121-OLED-1.54** (ESP32-S3), built on ESP-IDF with an LVGL UI.
 
 It signs in to the [Zello Channels API](https://github.com/zelloptt/zello-channel-api)
 over a WebSocket, joins one channel, and carries voice both ways as Opus through
@@ -150,6 +151,42 @@ implemented; it has not yet been through a long soak test on hardware.
   NS4150B amplifier. The battery is read through the ADC on GPIO10; the IMU and
   the expansion port stay off.
 
+### Waveshare ESP32-S3-LR1121-OLED-1.54
+
+- ESP32-S3 with 16 MB flash and 8 MB PSRAM, using the S3's own Wi-Fi. The
+  LR1121 LoRa radio is unused (held off).
+- A 1.54" 128x64 monochrome OLED (SSD1309) and four buttons, so it has its own
+  small UI instead of the touch screens: a title bar (channel, Wi-Fi bars,
+  battery with `+` while charging), who is talking (or `TX`, the whole screen
+  inverted, while you talk; or how many are online) and the Zello state with
+  the volume. Setup is done in a browser (the web config).
+- Buttons:
+
+  | Button | Press | Hold 1 s |
+  |---|---|---|
+  | **PTT** | hold to talk (or tap to toggle with the latching talk setting) | — |
+  | **MENU** | next favourite channel (the most used ones if there are no favourites) | Info: Wi-Fi network, IP address, access code, version |
+  | **BOOT** | volume up 10 | screen off |
+  | **PWR** | volume down 10 | nothing (held 3 s it switches the board off) |
+
+- The screen goes dark after 60 s without a button press; someone talking
+  lights it for up to 60 s after they stop. A press that finds it dark only
+  wakes it, except **PTT**, which wakes it and talks.
+- **Wi-Fi recovery**, as the board has no keyboard: if Wi-Fi has had no
+  address for 60 s, the setup hotspot (`Scheff-XXXX`, page at
+  http://192.168.4.1) comes up alongside the retries and goes again once Wi-Fi
+  is back. **Holding MENU and BOOT together for 3 s** starts it at any time,
+  for 10 minutes. The screen shows the hotspot's name, address and the access
+  code while it is up.
+- **Vibration**: the motor buzzes when someone starts talking. The
+  *Vibration* setting in the web config's audio section (`vibrate` in backups
+  and on the console) is `off`, `light`, `medium` (the default) or `strong`;
+  other boards have no motor and ignore it.
+- Audio is the ES8311 DAC into the NS4150B speaker amplifier and the ES7210
+  microphone ADC (two microphones, averaged), sharing one I2S port. The
+  battery is read through the BQ27220 fuel gauge. The microSD slot works as
+  on the other boards (backups at its root).
+
 ### M5Stack CardputerZero
 
 - A Linux (arm64) handheld, so this is an app, not firmware: a `.deb` that
@@ -204,6 +241,7 @@ PlatformIO fetches and manages ESP-IDF itself; no separate install is needed.
 ./scripts/build-upload-monitor.sh --tanmatsu # Tanmatsu (replaces the launcher)
 ./scripts/build-upload-monitor.sh --tab5     # M5Stack Tab5
 ./scripts/build-upload-monitor.sh --cardputer-adv   # M5Stack Cardputer-Adv
+./scripts/build-upload-monitor.sh --waveshare-lr1121   # Waveshare ESP32-S3-LR1121-OLED-1.54
 ./scripts/build-upload-monitor.sh -Z        # CardputerZero: build the .deb, install on mike@basil
 ./scripts/build-upload-monitor.sh -Z --cz-host=user@host   # ... on another CardputerZero
 ./scripts/build-upload-monitor.sh -B         # compile only, no device needed
@@ -223,7 +261,8 @@ no device is accessed).
 
 The T-Display-P4 is the default board; `--tdeck` selects the T-Deck,
 `--wio-tracker-l2` the Wio Tracker L2, `--tanmatsu` the Tanmatsu, `--tab5`
-the Tab5 and `--cardputer-adv` the Cardputer-Adv. Each board
+the Tab5, `--cardputer-adv` the Cardputer-Adv and `--waveshare-lr1121` the
+Waveshare ESP32-S3-LR1121-OLED-1.54. Each board
 builds into its own directory. Add `--fullclean` (`-F`) the first time you build
 a board, after switching boards, and after changing memory settings in the
 `sdkconfig.defaults*` files: PlatformIO otherwise keeps a stale generated linker
@@ -236,7 +275,8 @@ being built. Boards on the same chip are told apart by the "Board" choice in
 the Tanmatsu build in `sdkconfig.pio.tanmatsu.defaults`, the Tab5 build in
 `sdkconfig.pio.tab5.defaults` and the Cardputer-Adv build (which also turns
 PSRAM off and picks the 8 MB partition table) in
-`sdkconfig.pio.cardputer-adv.defaults`.
+`sdkconfig.pio.cardputer-adv.defaults`, and the Waveshare LR1121 build (with
+the OLED's bitmap fonts) in `sdkconfig.pio.waveshare-lr1121.defaults`.
 
 The script runs `pio` against a separate core directory (`~/.platformio-p4`), so
 the pioarduino platform this project needs cannot be replaced by the
@@ -401,6 +441,7 @@ settings:
   mic_gain: 30
   auto_connect: true
   ptt_latch: false
+  vibrate: "medium"
 channels:
   - name: "My Channel"
     desc: "Weekend net"
