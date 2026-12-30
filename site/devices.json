@@ -9,5 +9,11 @@
     "note": "Replaces the launcher (restore it at recovery.tanmatsu.cloud). It shows two ports; if the flasher finds an ESP32-C6, connect again and pick the other one."
   },
   { "env": "tab5", "name": "M5Stack Tab5", "chip": "ESP32-P4" },
-  { "env": "cardputer-adv", "name": "M5Stack Cardputer-Adv", "chip": "ESP32-S3" }
+  { "env": "cardputer-adv", "name": "M5Stack Cardputer-Adv", "chip": "ESP32-S3" },
+  {
+    "env": "waveshare-lr1121",
+    "name": "Waveshare ESP32-S3-LR1121-OLED-1.54",
+    "chip": "ESP32-S3",
+    "note": "Buttons only: PTT talks, MENU changes channel (hold for info), BOOT/PWR change volume. Hold MENU+BOOT 3 s for the setup hotspot."
+  }
 ]
