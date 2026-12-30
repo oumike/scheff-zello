@@ -127,6 +127,12 @@ class StorageTests(unittest.TestCase):
     def test_nvs_initialization_failure_does_not_erase_settings(self):
         self.run_case("nvs-init-failure")
 
+    def test_vibrate_level_is_stored_beside_an_unchanged_snapshot(self):
+        for case in ("vibrate-default", "vibrate-roundtrip", "vibrate-snapshot-layout",
+                     "vibrate-garbage", "vibrate-invalid-input"):
+            with self.subTest(case=case):
+                self.run_case(case)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,16 +49,27 @@ static const field_t FIELDS[] = {
     {"mic_gain", F_U8, offsetof(settings_t, mic_gain), 1, false, 42},
     {"auto_connect", F_BOOL, offsetof(settings_t, auto_connect), 1, false, 1},
     {"ptt_latch", F_BOOL, offsetof(settings_t, ptt_latch), 1, false, 1},
+    {"vibrate", F_U8, offsetof(settings_t, vibrate), 1, false, SETTINGS_VIBRATE_STRONG},
 };
 #define NFIELDS (sizeof(FIELDS) / sizeof(FIELDS[0]))
 
 // NVS commits each key independently. Keep credentials and their associated
 // network settings in one versioned blob, not a series of per-field writes.
+// The blob holds settings_t up to SETTINGS_SNAPSHOT_BYTES; later fields are
+// keys of their own (VIBRATE_KEY), so the blob stays readable by older firmware.
 typedef struct {
     uint32_t version;
     uint32_t size;
     settings_t values;
 } snapshot_t;
+
+typedef struct {
+    uint32_t version;
+    uint32_t size;
+    unsigned char values[SETTINGS_SNAPSHOT_BYTES];
+} stored_snapshot_t;
+
+#define VIBRATE_KEY "vibrate"
 
 static bool valid_settings(const settings_t *settings)
 {
@@ -79,7 +90,11 @@ static esp_err_t save_snapshot(const snapshot_t *snapshot)
     nvs_handle_t h;
     esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
     if (err != ESP_OK) return err;
-    err = nvs_set_blob(h, SNAPSHOT_KEY, snapshot, sizeof(*snapshot));
+    stored_snapshot_t stored = {.version = snapshot->version, .size = SETTINGS_SNAPSHOT_BYTES};
+    memcpy(stored.values, &snapshot->values, SETTINGS_SNAPSHOT_BYTES);
+    err = nvs_set_blob(h, SNAPSHOT_KEY, &stored, sizeof(stored));
+    memset(&stored, 0, sizeof(stored));
+    if (err == ESP_OK) err = nvs_set_u8(h, VIBRATE_KEY, snapshot->values.vibrate);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     return err;
@@ -104,6 +119,7 @@ static void set_defaults(settings_t *s)
     s->mic_gain = 30;
     s->auto_connect = true;
     s->ptt_latch = false;
+    s->vibrate = SETTINGS_VIBRATE_MEDIUM;
 }
 
 static esp_err_t load_settings(void)
@@ -120,16 +136,25 @@ static esp_err_t load_settings(void)
     if (err != ESP_OK) return err;
 
     snapshot_t snapshot = {0};
-    size_t size = sizeof(snapshot);
+    stored_snapshot_t stored = {0};
+    size_t size = sizeof(stored);
     bool migrate = false;
-    err = nvs_get_blob(h, SNAPSHOT_KEY, &snapshot, &size);
+    err = nvs_get_blob(h, SNAPSHOT_KEY, &stored, &size);
+    if (err == ESP_OK) {
+        snapshot.version = stored.version;
+        snapshot.size = stored.size;
+        set_defaults(&snapshot.values);
+        memcpy(&snapshot.values, stored.values, SETTINGS_SNAPSHOT_BYTES);
+        memset(&stored, 0, sizeof(stored));
+    }
     if (err == ESP_ERR_NVS_NOT_FOUND) {
         snapshot.version = SNAPSHOT_VERSION;
-        snapshot.size = sizeof(settings_t);
+        snapshot.size = SETTINGS_SNAPSHOT_BYTES;
         set_defaults(&snapshot.values);
         err = ESP_OK;
         for (size_t i = 0; i < NFIELDS && err == ESP_OK; i++) {
             const field_t *f = &FIELDS[i];
+            if (f->off >= SETTINGS_SNAPSHOT_BYTES) continue;  // never a legacy key
             void *p = (char *)&snapshot.values + f->off;
             size_t len = f->size;
             esp_err_t read_err = f->type == F_STR ? nvs_get_str(h, f->key, p, &len) :
@@ -149,9 +174,17 @@ static esp_err_t load_settings(void)
                      (unsigned)snapshot.values.mic_gain);
             snapshot.values.mic_gain = 42;
         }
-    } else if (err == ESP_OK && (size != sizeof(snapshot) ||
-               snapshot.version != SNAPSHOT_VERSION || snapshot.size != sizeof(settings_t))) {
+    } else if (err == ESP_OK && (size != sizeof(stored) ||
+               snapshot.version != SNAPSHOT_VERSION || snapshot.size != SETTINGS_SNAPSHOT_BYTES)) {
         err = ESP_ERR_INVALID_STATE;
+    }
+    // Missing (older firmware wrote the snapshot) or out of range: the default.
+    if (err == ESP_OK) {
+        uint8_t vibrate;
+        esp_err_t read_err = nvs_get_u8(h, VIBRATE_KEY, &vibrate);
+        if (read_err == ESP_OK && vibrate <= SETTINGS_VIBRATE_STRONG) snapshot.values.vibrate = vibrate;
+        else if (read_err != ESP_OK && read_err != ESP_ERR_NVS_NOT_FOUND &&
+                 read_err != ESP_ERR_NVS_TYPE_MISMATCH) err = read_err;
     }
     nvs_close(h);
     if (err == ESP_OK && !valid_settings(&snapshot.values)) err = ESP_ERR_INVALID_ARG;
@@ -186,7 +219,7 @@ esp_err_t settings_update(settings_update_cb_t update, void *ctx)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     snapshot_t snapshot = {
         .version = SNAPSHOT_VERSION,
-        .size = sizeof(settings_t),
+        .size = SETTINGS_SNAPSHOT_BYTES,
         .values = g_settings,
     };
     esp_err_t err = update ? update(&snapshot.values, ctx) : ESP_OK;
@@ -207,6 +240,9 @@ esp_err_t settings_save(void)
 esp_err_t settings_set_field(settings_t *values, const char *key, const char *value)
 {
     if (!values || !key || !value) return ESP_ERR_INVALID_ARG;
+    if (!strcmp(key, "vibrate")) {
+        return settings_vibrate_parse(value, &values->vibrate) ? ESP_OK : ESP_ERR_INVALID_ARG;
+    }
     // "network" takes the name as well as the number, since that is what the
     // console and the web config both have to hand.
     if (!strcmp(key, "network")) {
@@ -279,6 +315,10 @@ void settings_print(void)
         const void *p = (const char *)&settings + f->off;
         if (!strcmp(f->key, "network")) {
             printf("  %-16s %s\n", f->key, settings.network == ZELLO_NET_WORK ? "work" : "consumer");
+            continue;
+        }
+        if (!strcmp(f->key, "vibrate")) {
+            printf("  %-16s %s\n", f->key, settings_vibrate_name(settings.vibrate));
             continue;
         }
         switch (f->type) {

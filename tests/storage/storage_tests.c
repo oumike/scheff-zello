@@ -650,6 +650,61 @@ static int nvs_init_failure(void)
     return 0;
 }
 
+static int vibrate_default(void)
+{
+    CHECK(settings_load() == ESP_OK);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_MEDIUM);
+    return 0;
+}
+
+static int vibrate_roundtrip(void)
+{
+    static const char *const names[] = {"off", "light", "medium", "strong"};
+    CHECK(settings_load() == ESP_OK);
+    for (uint8_t level = 0; level < 4; level++) {
+        CHECK(settings_store("vibrate", names[level]) == ESP_OK);
+        g_settings.vibrate = 99;
+        CHECK(settings_load() == ESP_OK);
+        CHECK(g_settings.vibrate == level);
+        uint8_t stored = 99;
+        CHECK(nvs_get_u8(1, "vibrate", &stored) == ESP_OK && stored == level);
+        CHECK(!strcmp(settings_vibrate_name(level), names[level]));
+    }
+    return 0;
+}
+
+static int vibrate_snapshot_layout(void)
+{
+    struct { uint32_t version, size; unsigned char rest[2048]; } blob;
+    CHECK(settings_load() == ESP_OK);
+    CHECK(settings_store("vibrate", "strong") == ESP_OK);
+    size_t size = sizeof(blob);
+    CHECK(nvs_get_blob(1, "snapshot", &blob, &size) == ESP_OK);
+    CHECK(size == 1348 && blob.version == 1 && blob.size == 1338);
+    return 0;
+}
+
+static int vibrate_garbage(void)
+{
+    CHECK(settings_load() == ESP_OK);
+    CHECK(settings_save() == ESP_OK);
+    CHECK(nvs_set_u8(1, "vibrate", 7) == ESP_OK);
+    CHECK(settings_load() == ESP_OK);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_MEDIUM);
+    return 0;
+}
+
+static int vibrate_invalid_input(void)
+{
+    CHECK(settings_load() == ESP_OK);
+    CHECK(settings_set("vibrate", "light") == ESP_OK);
+    CHECK(settings_set("vibrate", "loud") == ESP_ERR_INVALID_ARG);
+    CHECK(settings_set("vibrate", "4") == ESP_ERR_INVALID_ARG);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_LIGHT);
+    CHECK(settings_set("vibrate", "STRONG") == ESP_OK && g_settings.vibrate == SETTINGS_VIBRATE_STRONG);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -669,6 +724,9 @@ int main(int argc, char **argv)
         {"migration-failure", migration_failure}, {"invalid-legacy", invalid_legacy},
         {"legacy-numeric-migration", legacy_numeric_migration}, {"legacy-numeric-max", legacy_numeric_max},
         {"nvs-init-failure", nvs_init_failure},
+        {"vibrate-default", vibrate_default}, {"vibrate-roundtrip", vibrate_roundtrip},
+        {"vibrate-snapshot-layout", vibrate_snapshot_layout}, {"vibrate-garbage", vibrate_garbage},
+        {"vibrate-invalid-input", vibrate_invalid_input},
     };
     for (size_t i = 0; i < sizeof(tests) / sizeof(*tests); i++)
         if (!strcmp(tests[i].name, argv[1])) return tests[i].run();
