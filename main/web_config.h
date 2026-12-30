@@ -11,6 +11,11 @@
 // with the page at http://192.168.4.1 (no captive portal). The hotspot turns
 // off as soon as station Wi-Fi gets an IP; the web server itself remains
 // available there. Call after net_wifi_init().
+//
+// After onboarding the hotspot can also be started on request (the Waveshare
+// LR1121's Wi-Fi fallback and its MENU+BOOT combo). Such a hotspot is not
+// taken down when Wi-Fi gets an IP: it stays up until
+// web_config_hotspot_stop() or a restart (saving Wi-Fi restarts).
 // The CardputerZero runs the app as a normal user, who can't listen on 80.
 #if CONFIG_ZELLO_BOARD_CARDPUTER_ZERO
 #define WEB_CONFIG_PORT 8960
@@ -21,6 +26,8 @@
 esp_err_t web_config_start(void);
 // Local display only; never included in HTTP responses or settings backups.
 const char *web_config_access_code(void);
+esp_err_t web_config_hotspot_start(void);
+void web_config_hotspot_stop(void);
 
 // The newest backup at the root of the microSD card (scheff-zello-backup*.yaml
 // or .yml, or an old zello-p4-backup*.xml), for the device to offer during

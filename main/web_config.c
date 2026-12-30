@@ -67,6 +67,8 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 static httpd_handle_t s_httpd;
 static bool s_ap_stop_pending;
+// A hotspot started with web_config_hotspot_start(): its owner stops it.
+static volatile bool s_ap_on_request;
 #define ACCESS_CODE_LEN 4
 #define ACCESS_CODE_OLD_LEN 10  // saved by earlier releases; replaced on first start
 #define AUTH_WINDOW_MS 60000
@@ -1470,18 +1472,35 @@ static esp_err_t h_ota_install(httpd_req_t *req)
 // web config is reached on the network the device joined.
 static void ap_stop_task(void *arg)
 {
-    while (net_wifi_ap_active() && !net_wifi_has_ip()) vTaskDelay(pdMS_TO_TICKS(500));
-    if (net_wifi_ap_active()) net_wifi_ap_stop();
+    while (net_wifi_ap_active() && !net_wifi_has_ip() && !s_ap_on_request) vTaskDelay(pdMS_TO_TICKS(500));
+    if (net_wifi_ap_active() && !s_ap_on_request) net_wifi_ap_stop();
     s_ap_stop_pending = false;
     vTaskDelete(NULL);
 }
 
 static void onboard_changed(void)
 {
-    if (net_wifi_ap_active() && !s_ap_stop_pending) {
+    if (net_wifi_ap_active() && !s_ap_stop_pending && !s_ap_on_request) {
         s_ap_stop_pending = true;
         if (xTaskCreate(ap_stop_task, "web_ap_stop", 3072, NULL, 3, NULL) != pdPASS) s_ap_stop_pending = false;
     }
+}
+
+esp_err_t web_config_hotspot_start(void)
+{
+    s_ap_on_request = true;
+    esp_err_t err = net_wifi_ap_start();
+    if (err == ESP_OK) ESP_LOGI(TAG, "setup hotspot up (on request)");
+    else s_ap_on_request = false;
+    return err;
+}
+
+void web_config_hotspot_stop(void)
+{
+    if (!s_ap_on_request) return;
+    s_ap_on_request = false;
+    net_wifi_ap_stop();
+    ESP_LOGI(TAG, "setup hotspot down (on request)");
 }
 
 esp_err_t web_config_start(void)
