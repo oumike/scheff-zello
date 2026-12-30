@@ -20,13 +20,14 @@ CARDPUTER_ZERO=false
 CZ_HOST="${ZELLO_CZ_HOST:-mike@basil}"
 
 show_usage() {
-	echo "Usage: $0 [--tdisplay-p4|--tdeck|--wio-tracker-l2|--tanmatsu|--tab5|--cardputer-adv|--cardputer-zero|-Z [--cz-host=USER@HOST]] [--port PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
+	echo "Usage: $0 [--tdisplay-p4|--tdeck|--wio-tracker-l2|--tanmatsu|--tab5|--cardputer-adv|--waveshare-lr1121|--cardputer-zero|-Z [--cz-host=USER@HOST]] [--port PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
 	echo "  --tdisplay-p4 Build for the LilyGO T-Display-P4 (the default)."
 	echo "  --tdeck       Build for the LilyGO T-Deck or T-Deck Plus."
 	echo "  --wio-tracker-l2  Build for the Seeed Wio Tracker L2."
 	echo "  --tanmatsu    Build for the Nicolai Electronics Tanmatsu (replaces its launcher)."
 	echo "  --tab5        Build for the M5Stack Tab5."
 	echo "  --cardputer-adv  Build for the M5Stack Cardputer-Adv."
+	echo "  --waveshare-lr1121  Build for the Waveshare ESP32-S3-LR1121-OLED-1.54."
 	echo "  --port PORT   Serial port of the selected device (e.g. /dev/cu.usbmodem1101)."
 	echo "                If omitted, PlatformIO auto-detects the port; on the Tanmatsu"
 	echo "                (two ports: the P4 and its C6) each port is tried in turn."
@@ -266,6 +267,9 @@ while [ $# -gt 0 ]; do
 			;;
 		--cardputer-adv)
 			ENV_NAME="cardputer-adv"
+			;;
+		--waveshare-lr1121)
+			ENV_NAME="waveshare-lr1121"
 			;;
 		--port)
 			if [ $# -lt 2 ]; then

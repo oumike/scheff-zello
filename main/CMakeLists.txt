@@ -17,6 +17,12 @@ elseif(CONFIG_ZELLO_BOARD_TANMATSU)
     list(APPEND board_requires badge-bsp esp-hosted-tanmatsu)
 elseif(CONFIG_ZELLO_BOARD_WIO_TRACKER_L2)
     list(APPEND srcs "lcd_nv3031b.c")
+elseif(CONFIG_ZELLO_BOARD_WAVESHARE_LR1121)
+    # A 128x64 OLED and four buttons: its own UI instead of the touch UI.
+    list(REMOVE_ITEM srcs "ui.c" "ui_wifi.c" "ui_account.c" "ui_channels.c" "ui_home.c" "ui_saver.c"
+                          "saver_logo.c" "ui_notes.c")
+    list(APPEND srcs "ui_oled.c" "oled_logic.c")
+    list(APPEND board_requires waveshare__esp_oled_ssd1309)
 endif()
 # Upstream ESP-Hosted comes from components/hosted_upstream's manifest, so
 # main names it rather than getting it through its own manifest.

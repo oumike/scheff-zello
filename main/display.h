@@ -28,6 +28,10 @@ bool display_windowed(void);
 // 5" LCD (720x1280 portrait, MIPI-DSI): ST7123, ST7121 or ILI9881C.
 #define DISPLAY_H_RES 720
 #define DISPLAY_V_RES 1280
+#elif CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
+// SSD1309 1.54" OLED (I2C), 128x64, one bit per pixel.
+#define DISPLAY_H_RES 128
+#define DISPLAY_V_RES 64
 #elif CONFIG_ZELLO_BOARD_CARDPUTER_ADV
 // ST7789V2 1.14" LCD (SPI), turned to 240x135 landscape.
 #define DISPLAY_H_RES 240
@@ -55,7 +59,8 @@ void display_unlock(void);
 esp_err_t display_set_test_pattern(bool on);
 bool display_test_pattern(void);
 
-// Panel brightness, normalized to 0-255.
+// Panel brightness, normalized to 0-255 (the OLED's contrast on the Waveshare
+// LR1121).
 void display_set_brightness(uint8_t level);
 
 // The backlight off (a dark panel; LVGL keeps running) or back at the level
