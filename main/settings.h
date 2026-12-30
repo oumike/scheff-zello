@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
+#include <strings.h>
 #include "esp_err.h"
 
 // Which Zello network the client talks to. The consumer network always needs a
@@ -30,7 +32,40 @@ typedef struct {
     uint8_t mic_gain;   // dB, 0-42
     bool auto_connect;  // join `channel` as soon as Wi-Fi is up
     bool ptt_latch;     // tap to start/stop talking instead of press-and-hold
+    // Everything above is the NVS snapshot, byte for byte as older firmware
+    // wrote it; fields from here on are stored as keys of their own, so a
+    // downgrade or an OTA rollback still reads the snapshot.
+    uint8_t vibrate;    // settings_vibrate_t: buzz when someone starts talking
 } settings_t;
+
+typedef enum {
+    SETTINGS_VIBRATE_OFF,
+    SETTINGS_VIBRATE_LIGHT,
+    SETTINGS_VIBRATE_MEDIUM,
+    SETTINGS_VIBRATE_STRONG,
+} settings_vibrate_t;
+
+#define SETTINGS_SNAPSHOT_BYTES offsetof(settings_t, vibrate)
+_Static_assert(SETTINGS_SNAPSHOT_BYTES == 1338, "settings snapshot layout changed");
+
+static inline const char *settings_vibrate_name(uint8_t level)
+{
+    static const char *const names[] = {"off", "light", "medium", "strong"};
+    return level <= SETTINGS_VIBRATE_STRONG ? names[level] : "medium";
+}
+
+// The four names (any case) or their numbers 0-3.
+static inline bool settings_vibrate_parse(const char *s, uint8_t *out)
+{
+    static const char *const names[] = {"off", "light", "medium", "strong"};
+    for (uint8_t i = 0; s && i <= SETTINGS_VIBRATE_STRONG; i++) {
+        if (!strcasecmp(s, names[i]) || (s[0] == '0' + i && !s[1])) {
+            *out = i;
+            return true;
+        }
+    }
+    return false;
+}
 
 // Loaded at boot from a versioned NVS snapshot. During one-time migration,
 // missing legacy fields use Kconfig defaults; legacy volume/mic_gain values
