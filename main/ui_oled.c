@@ -104,7 +104,8 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font, int32_t x, int32_
 {
     lv_obj_t *l = lv_label_create(parent);
     lv_obj_set_pos(l, x, y);
-    lv_obj_set_width(l, w);
+    // One line high: with a content height LVGL wraps rather than adding dots.
+    lv_obj_set_size(l, w, lv_font_get_line_height(font));
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_font(l, font, 0);
     lv_obj_set_style_text_color(l, color, 0);
@@ -129,11 +130,12 @@ static void build(void)
     // Home: inverted title bar, the big line, the status line.
     s_home = box(scr, 0, 0, DISPLAY_H_RES, DISPLAY_V_RES, DARK);
     s_bar = box(s_home, 0, 0, DISPLAY_H_RES, 10, LIT);
-    s_channel = text(s_bar, &lv_font_unscii_8, 1, 1, 84, DARK);
-    for (int i = 0; i < 3; i++) s_bars[i] = box(s_bar, 88 + i * 3, 7 - 2 * i, 2, 2 + 2 * i, DARK);
-    s_battery = text(s_bar, &lv_font_unscii_8, 97, 1, 31, DARK);
+    // unscii_8 is 8 px a character: 9 for the channel, 5 for "100%+".
+    s_channel = text(s_bar, &lv_font_unscii_8, 1, 1, 72, DARK);
+    for (int i = 0; i < 3; i++) s_bars[i] = box(s_bar, 76 + i * 3, 7 - 2 * i, 2, 2 + 2 * i, DARK);
+    s_battery = text(s_bar, &lv_font_unscii_8, 87, 1, 41, DARK);
     lv_obj_set_style_text_align(s_battery, LV_TEXT_ALIGN_RIGHT, 0);
-    s_big = text(s_home, &lv_font_unscii_16, 0, 24, DISPLAY_H_RES, LIT);
+    s_big = text(s_home, &lv_font_unscii_16, 0, 22, DISPLAY_H_RES, LIT);
     lv_obj_set_style_text_align(s_big, LV_TEXT_ALIGN_CENTER, 0);
     s_status = text(s_home, &lv_font_unscii_8, 0, 55, DISPLAY_H_RES, LIT);
 
@@ -162,8 +164,9 @@ static const char *state_text(const zello_status_t *st)
 {
     if (!net_wifi_has_ip()) return "No Wi-Fi";
     switch (st->state) {
-    case ZELLO_CONNECTING: return "Connecting";
-    case ZELLO_LOGGING_IN: return "Logging in";
+    // At most 8 characters, so "<state> vol 100" fits the 16-character line.
+    case ZELLO_CONNECTING: return "Connect";
+    case ZELLO_LOGGING_IN: return "Login";
     case ZELLO_ONLINE: return "Online";
     case ZELLO_FAILED: return st->error[0] ? st->error : "Failed";
     default: return "Offline";
@@ -199,11 +202,17 @@ static void draw_home(const zello_status_t *st, uint32_t now)
     }
     lv_label_set_text(s_battery, buf);
 
-    if (st->ptt) lv_label_set_text(s_big, "TX");
-    else if (st->starting) lv_label_set_text(s_big, "TX..");
-    else if (st->receiving) lv_label_set_text(s_big, st->talker[0] ? st->talker : "...");
-    else if (st->state == ZELLO_ONLINE) lv_label_set_text_fmt(s_big, "%lu online", (unsigned long)st->users_online);
-    else lv_label_set_text(s_big, "--");
+    // unscii_16 fits 8 characters; anything longer drops to unscii_8 (16).
+    if (st->ptt) snprintf(buf, sizeof(buf), "TX");
+    else if (st->starting) snprintf(buf, sizeof(buf), "TX..");
+    else if (st->receiving) snprintf(buf, sizeof(buf), "%s", st->talker[0] ? st->talker : "...");
+    else if (st->state == ZELLO_ONLINE) snprintf(buf, sizeof(buf), "%lu online", (unsigned long)st->users_online);
+    else snprintf(buf, sizeof(buf), "--");
+    const lv_font_t *font = strlen(buf) > 8 ? &lv_font_unscii_8 : &lv_font_unscii_16;
+    lv_obj_set_style_text_font(s_big, font, 0);
+    lv_obj_set_height(s_big, lv_font_get_line_height(font));
+    lv_obj_set_y(s_big, font == &lv_font_unscii_16 ? 22 : 26);
+    lv_label_set_text(s_big, buf);
 
     if (st->state == ZELLO_FAILED && net_wifi_has_ip()) {
         lv_label_set_text(s_status, state_text(st));
@@ -222,7 +231,7 @@ static void draw_setup(void)
     } else {
         char ip[16];
         lv_label_set_text(s_lines[0], "Open in browser:");
-        lv_label_set_text(s_lines[1], net_wifi_sta_ip(ip, sizeof(ip)) ? ip : "waiting for Wi-Fi");
+        lv_label_set_text(s_lines[1], net_wifi_sta_ip(ip, sizeof(ip)) ? ip : "no Wi-Fi yet");
     }
     lv_label_set_text_fmt(s_lines[2], "code %s", web_config_access_code());
     const char *next = !onboard_wifi_done()      ? "next: Wi-Fi"
