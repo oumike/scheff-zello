@@ -129,7 +129,7 @@ class HandlerTests(unittest.TestCase):
             "identifier-save", "identifier-orig", "identifier-desc",
             "identifier-delete", "identifier-favorite", "identifier-join",
             "invalid-types", "exact-names", "query-validation", "query-utf8", "current-identity",
-            "xml-settings", "xml-empty-channels", "xml-malformed", "xml-quoted-settings", "xml-large-valid",
+            "xml-settings", "xml-empty-channels", "json-vibrate", "yaml-vibrate", "xml-vibrate", "xml-malformed", "xml-quoted-settings", "xml-large-valid",
             "yaml-capacity-one", "yaml-capacity-full", "yaml-overflow", "yaml-overflow-invalid",
             "sd-failure-malloc", "sd-failure-open", "sd-failure-write",
             "sd-failure-flush", "sd-failure-close", "sd-success",

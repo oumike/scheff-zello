@@ -152,6 +152,7 @@ button:disabled{opacity:.5;cursor:default}
   <div class="inline"><label for="vol" style="margin:0;width:5rem">Speaker</label><input id="vol" type="range" min="0" max="100"><span id="volv"></span></div>
   <div class="inline"><label for="gain" style="margin:0;width:5rem">Mic gain</label><input id="gain" type="range" min="0" max="42"><span id="gainv"></span></div>
   <label class="check"><input id="latch" type="checkbox"> Tap to talk instead of holding the button</label>
+  <div id="vibrow" class="inline" hidden><label for="vib" style="margin:0;width:5rem">Vibrate</label><select id="vib"><option value="off">Off</option><option value="light">Light</option><option value="medium">Medium</option><option value="strong">Strong</option></select></div>
 </section>
 
 <section id="s-backup">
@@ -259,6 +260,7 @@ function showNetworkFields(){
 $('network').onchange=showNetworkFields;
 // The CardputerZero's OS owns its Wi-Fi, and its backups live in a folder.
 let osWifi=false,sdOn='on the SD card',sdFrom='from the SD card',deviceApplied=false;
+let hasVibrate=false;
 function applyDevice(d){
   if(deviceApplied)return;
   deviceApplied=true;
@@ -269,6 +271,7 @@ function applyDevice(d){
     document.querySelector('.sub').textContent='Set up your Zello account and a channel. The device screen follows along.';
   }
   if(!d.crash_reports)$('s-crash').hidden=true;
+  hasVibrate=!!d.vibrate;$('vibrow').hidden=!hasVibrate;
   $('sdx').textContent='Export '+sdOn.replace(/^on /,'to ').replace(/^in /,'to ');
   $('sdi').textContent='Import '+sdFrom;
 }
@@ -306,6 +309,7 @@ async function refresh(){
     $('vol').value=s.audio.volume;$('volv').textContent=s.audio.volume+'%';
     $('gain').value=s.audio.mic_gain;$('gainv').textContent=s.audio.mic_gain+' dB';
     $('latch').checked=s.audio.ptt_latch;
+    if(s.audio.vibrate)$('vib').value=s.audio.vibrate;
   }
   const j=s.join;
   if(j.state==='joining'){msg($('wmsg'),'busy','Connecting to '+j.ssid+'…')}
@@ -392,7 +396,7 @@ async function save(groups,out){
   if(error){msg(out,'err',error);return}
   const submitted={...revision},session=formSession,isNew=!editing,query=$('q').value;
   const pending={
-    audio:want('audio')?{volume:+$('vol').value,mic_gain:+$('gain').value,ptt_latch:$('latch').checked}:null,
+    audio:want('audio')?{volume:+$('vol').value,mic_gain:+$('gain').value,ptt_latch:$('latch').checked,...(hasVibrate?{vibrate:$('vib').value}:{})}:null,
     account:want('account')?{network:$('network').value,username:$('user').value.trim(),password:$('apass').value,
       auth_token:$('token').value.trim(),work_network:$('wnet').value.trim()}:null,
     channel:want('channel')?{orig_name:editing?editing.name:'',name:cname,desc:$('f-desc').value.trim()}:null
@@ -508,6 +512,7 @@ $('text').onkeydown=e=>{if(e.key==='Enter')sendText()};
 $('vol').oninput=()=>{$('volv').textContent=$('vol').value+'%';markDirty('audio')};
 $('gain').oninput=()=>{$('gainv').textContent=$('gain').value+' dB';markDirty('audio')};
 $('latch').onchange=()=>markDirty('audio');
+$('vib').onchange=()=>markDirty('audio');
 // ---- backup ----
 function applyImport(j,submitted){
   if(j.settings){
