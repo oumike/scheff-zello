@@ -13,7 +13,7 @@ const status = {
   zello: {state: 'online', channel: '', users_online: 0, talking: false,
     receiving: false, talker: '', error: ''},
   ap: {active: false, ssid: ''},
-  audio: {volume: 40, mic_gain: 10, ptt_latch: false},
+  audio: {volume: 40, mic_gain: 10, ptt_latch: false, vibrate: 'medium'},
   join: {state: 'idle', ssid: '', msg: ''},
   channels: 0,
 };
@@ -52,7 +52,7 @@ const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-async function page({holdInitialStatus = false, authenticated = true} = {}) {
+async function page({holdInitialStatus = false, authenticated = true, device} = {}) {
   const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)]
     .map(match => [match[1], new Element()]));
   elements.get('network').value = 'consumer';
@@ -71,7 +71,7 @@ async function page({holdInitialStatus = false, authenticated = true} = {}) {
       else if (!authenticated) return {ok: false, status: 401, json: async () => ({error: 'Access code required'})};
       const wait = pending.get(url)?.shift();
       const data = wait ? await wait.promise :
-        url === '/api/status' ? structuredClone(status) :
+        url === '/api/status' ? {...structuredClone(status), ...(device ? {device} : {})} :
         url.startsWith('/api/channels') && !options.body ? [] :
         url === '/api/crash' ? {files: [], sd: true, last_reset: 'power-on'} :
         url === '/api/log' ? {log: ''} : {ok: true};
@@ -389,4 +389,21 @@ test('firmware update section offers an available release and installs it', asyn
   assert.equal(p.el('otainst').textContent, 'Install v3.4.0');
   await p.el('otainst').onclick();
   assert.equal(p.sent('/api/ota/install').length, 1);
+});
+
+test('vibration choice shows only on devices with a motor and is saved', async () => {
+  const device = {os_wifi: false, crash_reports: true, storage_on: 'on the SD card',
+    storage_from: 'from the SD card'};
+  const plain = await page({device: {...device, vibrate: false}});
+  assert.equal(plain.el('vibrow').hidden, true);
+  plain.input('vol', '55');
+  await plain.save();
+  assert.equal('vibrate' in plain.sent('/api/audio')[0].body, false);
+
+  const motor = await page({device: {...device, vibrate: true}});
+  assert.equal(motor.el('vibrow').hidden, false);
+  assert.equal(motor.el('vib').value, 'medium');
+  motor.input('vib', 'strong', 'change');
+  await motor.save();
+  assert.equal(motor.sent('/api/audio')[0].body.vibrate, 'strong');
 });

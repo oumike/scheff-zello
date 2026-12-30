@@ -407,6 +407,7 @@ static esp_err_t backup_write(yaml_write_cb_t write, void *ctx)
     W(yaml_write_u32(write, ctx, "  ", "mic_gain", settings.mic_gain));
     W(yaml_write_bool(write, ctx, "  ", "auto_connect", settings.auto_connect));
     W(yaml_write_bool(write, ctx, "  ", "ptt_latch", settings.ptt_latch));
+    W(yaml_write_str(write, ctx, "  ", "vibrate", settings_vibrate_name(settings.vibrate)));
     W(yaml_write_text(write, ctx, n ? "channels:\n" : "channels: []\n"));
     for (size_t i = 0; i < n; i++) {
         W(yaml_write_str(write, ctx, "  - ", "name", list[i].name));
@@ -461,6 +462,8 @@ static esp_err_t backup_yaml_setting(void *ctx, const char *section, int item, c
             if (!yaml_bool(value, &s->auto_connect)) return ESP_ERR_INVALID_ARG;
         } else if (!strcmp(key, "ptt_latch")) {
             if (!yaml_bool(value, &s->ptt_latch)) return ESP_ERR_INVALID_ARG;
+        } else if (!strcmp(key, "vibrate")) {
+            if (!settings_vibrate_parse(value, &s->vibrate)) return ESP_ERR_INVALID_ARG;
         }
         return ESP_OK;
     }
@@ -670,6 +673,7 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON_AddNumberToObject(audio, "volume", g_settings.volume);
     cJSON_AddNumberToObject(audio, "mic_gain", g_settings.mic_gain);
     cJSON_AddBoolToObject(audio, "ptt_latch", g_settings.ptt_latch);
+    cJSON_AddStringToObject(audio, "vibrate", settings_vibrate_name(g_settings.vibrate));
 
     cJSON_AddNumberToObject(root, "channels", channel_list_count());
     cJSON_AddNumberToObject(root, "favorites", channel_list_favorite_count());
@@ -684,6 +688,12 @@ static esp_err_t h_status(httpd_req_t *req)
 #else
     cJSON_AddBoolToObject(device, "os_wifi", false);
     cJSON_AddBoolToObject(device, "crash_reports", true);
+#endif
+    // Only this board has a vibration motor.
+#if CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
+    cJSON_AddBoolToObject(device, "vibrate", true);
+#else
+    cJSON_AddBoolToObject(device, "vibrate", false);
 #endif
     cJSON_AddStringToObject(device, "storage_on", SDCARD_ON);
     cJSON_AddStringToObject(device, "storage_from", SDCARD_FROM);
@@ -815,6 +825,10 @@ static esp_err_t update_audio(settings_t *values, void *ctx)
         values->mic_gain = (uint8_t)gain->valuedouble;
     }
     if (cJSON_IsBool(latch)) values->ptt_latch = cJSON_IsTrue(latch);
+    cJSON *vibrate = cJSON_GetObjectItemCaseSensitive(j, "vibrate");
+    if (vibrate && !(cJSON_IsString(vibrate) && settings_vibrate_parse(vibrate->valuestring, &values->vibrate))) {
+        return ESP_ERR_INVALID_ARG;
+    }
     return ESP_OK;
 }
 
@@ -824,6 +838,7 @@ static esp_err_t h_audio(httpd_req_t *req)
     if (!j) return reject_request(req, "400 Bad Request", "Bad request.");
     esp_err_t err = settings_update(update_audio, j);
     cJSON_Delete(j);
+    if (err == ESP_ERR_INVALID_ARG) return send_error(req, "400 Bad Request", "Bad request.");
     if (err != ESP_OK) {
         return send_error(req, "500 Internal Server Error", "Couldn't save the audio settings.");
     }

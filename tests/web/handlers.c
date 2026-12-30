@@ -711,6 +711,67 @@ static int test_settings_transaction(void)
     return 0;
 }
 
+static int test_json_vibrate(void)
+{
+    g_settings.vibrate = SETTINGS_VIBRATE_MEDIUM;
+    httpd_req_t req = json_request("");
+    CHECK(h_status(&req) == ESP_OK);
+    cJSON *j = response(&req);
+    CHECK(!strcmp(json_str(cJSON_GetObjectItem(j, "audio"), "vibrate"), "medium"));
+    CHECK(cJSON_IsBool(cJSON_GetObjectItem(cJSON_GetObjectItem(j, "device"), "vibrate")));
+    cJSON_Delete(j);
+    req = json_request("{\"vibrate\":\"strong\"}");
+    h_audio(&req);
+    CHECK(!strncmp(req.status, "200", 3) && g_settings.vibrate == SETTINGS_VIBRATE_STRONG);
+    static const char *bad[] = {"{\"vibrate\":\"loud\"}", "{\"vibrate\":3}", "{\"vibrate\":\"\"}"};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
+        req = json_request(bad[i]);
+        h_audio(&req);
+        CHECK(!strncmp(req.status, "400", 3) && g_settings.vibrate == SETTINGS_VIBRATE_STRONG);
+    }
+    return 0;
+}
+
+static int test_yaml_vibrate(void)
+{
+    g_settings.vibrate = SETTINGS_VIBRATE_LIGHT;
+    httpd_req_t req = json_request("");
+    CHECK(h_export_download(&req) == ESP_OK);
+    CHECK(strstr(req.response, "\n  vibrate: \"light\"\n"));
+
+    static const char older[] = "scheff-backup: 1\nsettings:\n  volume: 61\n";
+    req = request(older, strlen(older));
+    h_import_upload(&req);
+    CHECK(!strncmp(req.status, "200", 3) && g_settings.volume == 61);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_LIGHT);
+
+    static const char strong[] = "scheff-backup: 1\nsettings:\n  vibrate: strong\n";
+    req = request(strong, strlen(strong));
+    h_import_upload(&req);
+    CHECK(!strncmp(req.status, "200", 3) && g_settings.vibrate == SETTINGS_VIBRATE_STRONG);
+
+    int writes = settings_writes;
+    static const char loud[] = "scheff-backup: 1\nsettings:\n  volume: 12\n  vibrate: loud\n";
+    req = request(loud, strlen(loud));
+    h_import_upload(&req);
+    CHECK(!strncmp(req.status, "400", 3) && settings_writes == writes);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_STRONG && g_settings.volume == 61);
+    return 0;
+}
+
+static int test_xml_vibrate(void)
+{
+    // The XML backups come from older firmware, which had no vibration.
+    g_settings.vibrate = SETTINGS_VIBRATE_OFF;
+    char xml[2048];
+    snprintf(xml, sizeof(xml), "<zello-backup>%s</zello-backup>", settings_xml);
+    httpd_req_t req = json_request("");
+    { import_outcome_t o; import_backup(xml, &o); send_import(&req, &o, "test"); }
+    CHECK(!strncmp(req.status, "200", 3) && g_settings.volume == 61);
+    CHECK(g_settings.vibrate == SETTINGS_VIBRATE_OFF);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -733,6 +794,9 @@ int main(int argc, char **argv)
     if (!strcmp(name, "query-utf8")) return test_query_utf8();
     if (!strcmp(name, "current-identity")) return test_current_identity();
     if (!strcmp(name, "xml-settings")) return test_settings_xml(false);
+    if (!strcmp(name, "json-vibrate")) return test_json_vibrate();
+    if (!strcmp(name, "yaml-vibrate")) return test_yaml_vibrate();
+    if (!strcmp(name, "xml-vibrate")) return test_xml_vibrate();
     if (!strcmp(name, "xml-empty-channels")) return test_settings_xml(true);
     if (!strcmp(name, "xml-malformed")) return test_malformed_xml();
     if (!strcmp(name, "auth-boundary")) return test_auth_boundary();
