@@ -689,8 +689,10 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON_AddBoolToObject(device, "crash_reports", false);
 #else
     cJSON_AddBoolToObject(device, "os_wifi", false);
-    cJSON_AddBoolToObject(device, "crash_reports", true);
+    // Reports are written to the microSD card, so none without a slot.
+    cJSON_AddBoolToObject(device, "crash_reports", SDCARD_SUPPORTED);
 #endif
+    cJSON_AddBoolToObject(device, "storage", SDCARD_SUPPORTED);
     // Only this board has a vibration motor.
 #if CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
     cJSON_AddBoolToObject(device, "vibrate", true);

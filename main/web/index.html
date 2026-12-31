@@ -272,6 +272,8 @@ function applyDevice(d){
   }
   if(!d.crash_reports)$('s-crash').hidden=true;
   hasVibrate=!!d.vibrate;$('vibrow').hidden=!hasVibrate;
+  // No microSD slot (the Waveshare LR1121): download and upload only.
+  $('sdx').hidden=$('sdi').hidden=d.storage===false;
   $('sdx').textContent='Export '+sdOn.replace(/^on /,'to ').replace(/^in /,'to ');
   $('sdi').textContent='Import '+sdFrom;
 }

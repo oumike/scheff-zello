@@ -301,6 +301,10 @@ static void write_coredump(FILE *f, int idx)
 static bool save_crash_locked(void)
 {
     if (!s_crash_pending) return true;
+    if (!SDCARD_SUPPORTED) {
+        ESP_LOGW(TAG, "no microSD slot: the core dump stays in flash");
+        return false;
+    }
     if (sdcard_mount() != ESP_OK) {
         ESP_LOGW(TAG, "crash report waiting for a microSD card ('crash' retries)");
         return false;

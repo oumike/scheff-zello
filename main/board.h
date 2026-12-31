@@ -235,11 +235,6 @@ spi_host_device_t board_sd_spi_host(void);
 // Vibration motor through a MOSFET, high = on.
 #define BOARD_VIBRATE 9
 
-// microSD on SDMMC, 1-bit.
-#define BOARD_SD_CLK 12
-#define BOARD_SD_CMD 10
-#define BOARD_SD_D0  11
-
 #define BOARD_LORA_CS 42  // held high so the (unused) radio stays quiet
 
 // Buttons. BOOT (also the strap), MENU and PTT are active low and need the
@@ -257,10 +252,6 @@ esp_err_t board_vibrate(uint8_t level);
 
 // True while the fuel gauge reports current flowing into the battery.
 bool board_charging(void);
-
-// microSD card supply: none is switched; a no-op so sdcard.c's SDMMC code
-// reads the same as on the Wio Tracker L2.
-esp_err_t board_sd_power(bool on);
 
 #elif CONFIG_ZELLO_BOARD_TDECK
 

@@ -25,7 +25,7 @@ github.com/waveshareteam/esp32-s3-lr1121-oled-1.54 (`docs/hardware.md`,
 | Buttons | BOOT 0, MENU 5, PTT 6: active low, need pull-ups. PWR 4: external pull-up (R66), no internal pull; through Q6 — Waveshare's notes disagree on its polarity (doc: active high, YAML: active low) |
 | Power | EC190708 push-button controller: holding PWR 3 s turns the board on/off in hardware. Firmware holds nothing; it can only read PWR as a button |
 | Vibration motor | GPIO 9 → MOSFET Q2 (V_PWM), high = on |
-| microSD | SDMMC 1-bit: CLK 12, CMD 10, D0 11 |
+| microSD | none: no slot on this board |
 | LR1121 LoRa | SPI3: SCK 40, MOSI 45, MISO 46, CS 42, BUSY 41, IRQ 38, RST 39 — **unused**; hold CS high |
 | RTC | PCF85063A, INT on GPIO 7 — unused (time comes from the network) |
 | Console | USB Serial/JTAG (D− 19, D+ 20) |
@@ -96,8 +96,9 @@ The user picked approach 1.
 - LR1121 CS (42) driven high, its RST left alone.
 - `board_vibrate(level)`: GPIO 9 LEDC PWM pulse (non-blocking, a one-shot
   esp_timer ends it); strengths under "Vibration and its setting".
-- microSD as on the Wio Tracker L2 (1-bit), if `sdcard.c` already supports
-  SDMMC; otherwise left off (builder's call; note it in the README).
+- No microSD: `sdcard_mount()` returns `ESP_ERR_NOT_SUPPORTED`, the web
+  config hides the SD export/import buttons and the crash reports section, and
+  a core dump stays in flash.
 - Buttons: `BOARD_PTT_BUTTON 6` so `ptt.c` works unchanged. MENU, BOOT and PWR
   are read by the OLED UI's input task. PWR's polarity is undocumented (docs
   say active high, Waveshare's YAML says active low), and the user is usually
@@ -244,5 +245,4 @@ the extra key. A host test in `tests/storage` covers: missing key → default
 
 - SSD1306-driver vs Waveshare component for the SSD1309.
 - Exact layout pixels and font choice between unscii 8/16.
-- Whether microSD is wired now.
 - Wi-Fi signal-bar thresholds.
