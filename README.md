@@ -166,8 +166,8 @@ implemented; it has not yet been through a long soak test on hardware.
   |---|---|---|
   | **PTT** | hold to talk (or tap to toggle with the latching talk setting) | — |
   | **MENU** | next favourite channel (the most used ones if there are no favourites) | Info: Wi-Fi network, IP address, access code, version |
-  | **BOOT** | volume up 10 | screen off |
-  | **PWR** | volume down 10 | nothing (held 3 s it switches the board off) |
+  | **BOOT** | volume down 10 | screen off |
+  | **PWR** | volume up 10 | nothing (held 3 s it switches the board off) |
 
 - The screen goes dark after 60 s without a button press; someone talking
   lights it for up to 60 s after they stop. A press that finds it dark only

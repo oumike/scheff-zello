@@ -165,8 +165,8 @@ address (the web config's address), firmware version.
 |---|---|---|
 | PTT (6) | hold to talk (`ptt.c`, `ptt_latch` respected) | — |
 | MENU (5) | next favourite channel (wraps; if no favourites, the recent list) | Info screen |
-| BOOT (0) | volume up 10 % (stops at 100) | screen off / on |
-| PWR (4) | volume down 10 % (stops at 0) | nothing (≥ 3 s is the hardware power switch) |
+| BOOT (0) | volume down 10 % (stops at 0) | screen off / on |
+| PWR (4) | volume up 10 % (stops at 100) | nothing (≥ 3 s is the hardware power switch) |
 
 Volume changes are saved with `settings_store("volume", …)` and applied with
 `audio_set_volume()`; a short overlay shows the new value.
