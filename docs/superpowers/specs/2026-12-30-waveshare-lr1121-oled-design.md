@@ -140,8 +140,8 @@ Implements `ui.h`. Redraws on `zello_set_changed_cb`, Wi-Fi changes,
 
 ```
 ┌────────────────────────────┐
-│                   ▂▄▆ 87%  │  inverted title bar: Wi-Fi bars, battery (+ charging mark)
-│         #MyChannel         │  channel, small (unscii_8), centred
+│#MyChannel         ▂▄▆ 87%  │  inverted title bar: channel (scrolls if long), Wi-Fi bars, battery (+ charging mark)
+│                            │
 │ ◀ KD8XYZ                   │  big line: who is talking / "TX" / "12 online"
 │                            │
 │Online · vol 70             │  status: Zello state or last error, volume
@@ -176,8 +176,8 @@ Volume changes are saved with `settings_store("volume", …)` and applied with
 after 60 s with no button press. Any button press turns it back on. Someone
 starting to talk also turns it on, but channel activity only keeps it on for
 at most 60 s after that talk burst ends; it never resets the button timer, so
-a busy channel cannot keep the OLED lit for hours (my call). The title bar,
-channel and status line also shift by 1 px every few minutes (my call, cheap burn-in
+a busy channel cannot keep the OLED lit for hours (my call). The title bar
+and status line also shift by 1 px every few minutes (my call, cheap burn-in
 insurance). A MENU/BOOT/PWR press that wakes
 the screen only wakes it. **PTT is not blocked while the screen is off** (my
 call: it is a dedicated talk button, unlike the T-Deck's shared click); it
