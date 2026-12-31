@@ -1119,6 +1119,10 @@ esp_err_t display_init(void)
         .vres = DISPLAY_V_RES,
         .monochrome = true,
         .color_format = LV_COLOR_FORMAT_I1,
+        // esp_lvgl_port applies this mirror when it adds the display, replacing
+        // the driver's init remap; both set turns the image right way up on
+        // this board's mounting.
+        .rotation = {.mirror_x = true, .mirror_y = true},
         .flags = {.buff_spiram = true},
     };
     lv_display_t *disp = lvgl_port_add_disp(&disp_cfg);
