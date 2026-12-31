@@ -49,6 +49,8 @@ static const char *TAG = "ui_oled";
 #define VOLUME_STEP 10
 // The big line sits midway between the channel (rows 13-20) and the status (row 55).
 #define BIG_Y 30
+// A talker's name too long for the screen scrolls by, about 2 characters a second.
+#define TALKER_SCROLL_PX_S 16
 
 // esp_lvgl_port lights an OLED pixel where LVGL draws dark (see display.c):
 // a white screen is a dark panel.
@@ -140,6 +142,7 @@ static void build(void)
     lv_obj_set_style_text_align(s_channel, LV_TEXT_ALIGN_CENTER, 0);
     s_big = text(s_home, &lv_font_unscii_16, 0, BIG_Y, DISPLAY_H_RES, LIT);
     lv_obj_set_style_text_align(s_big, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_anim_duration(s_big, lv_anim_speed(TALKER_SCROLL_PX_S), 0);
     s_status = text(s_home, &lv_font_unscii_8, 0, 55, DISPLAY_H_RES, LIT);
 
     // Setup and Info: a title and four lines.
@@ -217,6 +220,11 @@ static void draw_home(const zello_status_t *st, uint32_t now)
     lv_obj_set_style_text_font(s_big, font, 0);
     lv_obj_set_height(s_big, lv_font_get_line_height(font));
     lv_obj_set_y(s_big, font == &lv_font_unscii_16 ? BIG_Y : BIG_Y + 4);
+    // LVGL only scrolls when the name does not fit, and keeps its place when
+    // the same text is set again on the next redraw.
+    bool talker = !st->ptt && !st->starting && st->receiving && st->talker[0];
+    lv_label_long_mode_t mode = talker ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
+    if (lv_label_get_long_mode(s_big) != mode) lv_label_set_long_mode(s_big, mode);
     lv_label_set_text(s_big, buf);
 
     if (st->state == ZELLO_FAILED && net_wifi_has_ip()) {

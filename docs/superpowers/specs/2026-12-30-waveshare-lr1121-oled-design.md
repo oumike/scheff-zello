@@ -149,7 +149,8 @@ Implements `ui.h`. Redraws on `zello_set_changed_cb`, Wi-Fi changes,
 ```
 
 While transmitting the whole screen inverts and shows `TX` large (also
-`TX…` while `status.starting`). While receiving, the talker's name.
+`TX…` while `status.starting`). While receiving, the talker's name; one too long for
+the screen scrolls by slowly.
 
 **Setup** (onboarding not complete): the hotspot name and the address to open
 in a browser, and which step is next (Wi-Fi / account / channel) — the same
