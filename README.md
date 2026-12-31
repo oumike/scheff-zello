@@ -231,6 +231,28 @@ complete image and resets them.
 On the CardputerZero, install `scheff-zello-cardputer-zero-v<version>_arm64.deb`
 from Releases with `sudo apt install ./scheff-zello-cardputer-zero-*.deb`.
 
+### bmorcelli's Launcher
+
+[Launcher](https://github.com/bmorcelli/Launcher) lists Scheff for Zello under
+**OTA** from LauncherHub, which indexes the full `scheff-zello-<board>.bin`
+of each release:
+
+| Board | Launcher category |
+| --- | --- |
+| `tdeck` | `t-deck` |
+| `tab5` | `tab5` |
+| `tdisplay-p4` | `t-display-p4` |
+| `wio-tracker-l2` | `seeedstudio_wio_tracker_l2` |
+| `cardputer-adv` | `cardputer-adv` |
+
+The Tanmatsu and the Waveshare LR1121 board have no Launcher port. Under
+Launcher the device runs Launcher's partition table: Launcher reads ours from
+the full image and adds a `storage` FAT partition for the channel list (448 KB
+rather than 4 MB, which is plenty), settings stay in NVS, and over-the-air
+updates are off (Launcher keeps itself in one of the app slots); update from
+Launcher instead. Its 64 KB `coredump` partition may be too small for a core
+dump, so a crash report may come without one.
+
 ## Building
 
 PlatformIO fetches and manages ESP-IDF itself; no separate install is needed.
