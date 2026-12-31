@@ -47,6 +47,8 @@ static const char *TAG = "ui_oled";
 #define COMBO_AP_MS 600000u
 #define SHIFT_MS 300000u        // burn-in shift period
 #define VOLUME_STEP 10
+// The big line sits midway between the channel (rows 13-20) and the status (row 55).
+#define BIG_Y 30
 
 // esp_lvgl_port lights an OLED pixel where LVGL draws dark (see display.c):
 // a white screen is a dark panel.
@@ -127,15 +129,16 @@ static void build(void)
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Home: inverted title bar, the big line, the status line.
+    // Home: inverted title bar, the channel, the big line, the status line.
     s_home = box(scr, 0, 0, DISPLAY_H_RES, DISPLAY_V_RES, DARK);
     s_bar = box(s_home, 0, 0, DISPLAY_H_RES, 10, LIT);
-    // unscii_8 is 8 px a character: 9 for the channel, 5 for "100%+".
-    s_channel = text(s_bar, &lv_font_unscii_8, 1, 1, 72, DARK);
     for (int i = 0; i < 3; i++) s_bars[i] = box(s_bar, 76 + i * 3, 7 - 2 * i, 2, 2 + 2 * i, DARK);
+    // unscii_8 is 8 px a character: 5 for "100%+", 16 for the channel.
     s_battery = text(s_bar, &lv_font_unscii_8, 87, 1, 41, DARK);
     lv_obj_set_style_text_align(s_battery, LV_TEXT_ALIGN_RIGHT, 0);
-    s_big = text(s_home, &lv_font_unscii_16, 0, 22, DISPLAY_H_RES, LIT);
+    s_channel = text(s_home, &lv_font_unscii_8, 0, 13, DISPLAY_H_RES, LIT);
+    lv_obj_set_style_text_align(s_channel, LV_TEXT_ALIGN_CENTER, 0);
+    s_big = text(s_home, &lv_font_unscii_16, 0, BIG_Y, DISPLAY_H_RES, LIT);
     lv_obj_set_style_text_align(s_big, LV_TEXT_ALIGN_CENTER, 0);
     s_status = text(s_home, &lv_font_unscii_8, 0, 55, DISPLAY_H_RES, LIT);
 
@@ -179,12 +182,14 @@ static void draw_home(const zello_status_t *st, uint32_t now)
     bool tx = st->ptt || st->starting;
     lv_color_t fg = tx ? DARK : LIT, bg = tx ? LIT : DARK;
     lv_obj_set_style_bg_color(s_home, bg, 0);
+    lv_obj_set_style_text_color(s_channel, fg, 0);
     lv_obj_set_style_text_color(s_big, fg, 0);
     lv_obj_set_style_text_color(s_status, fg, 0);
 
-    // Burn-in: the title bar and status line move 1 px every few minutes.
+    // Burn-in: the title bar, channel and status line move 1 px every few minutes.
     int32_t shift = (now / SHIFT_MS) & 1;
     lv_obj_set_x(s_bar, shift);
+    lv_obj_set_x(s_channel, shift);
     lv_obj_set_x(s_status, shift);
 
     settings_t settings;
@@ -211,7 +216,7 @@ static void draw_home(const zello_status_t *st, uint32_t now)
     const lv_font_t *font = strlen(buf) > 8 ? &lv_font_unscii_8 : &lv_font_unscii_16;
     lv_obj_set_style_text_font(s_big, font, 0);
     lv_obj_set_height(s_big, lv_font_get_line_height(font));
-    lv_obj_set_y(s_big, font == &lv_font_unscii_16 ? 22 : 26);
+    lv_obj_set_y(s_big, font == &lv_font_unscii_16 ? BIG_Y : BIG_Y + 4);
     lv_label_set_text(s_big, buf);
 
     if (st->state == ZELLO_FAILED && net_wifi_has_ip()) {

@@ -156,8 +156,8 @@ implemented; it has not yet been through a long soak test on hardware.
 - ESP32-S3 with 16 MB flash and 8 MB PSRAM, using the S3's own Wi-Fi. The
   LR1121 LoRa radio is unused (held off).
 - A 1.54" 128x64 monochrome OLED (SSD1309) and four buttons, so it has its own
-  small UI instead of the touch screens: a title bar (channel, Wi-Fi bars,
-  battery with `+` while charging), who is talking (or `TX`, the whole screen
+  small UI instead of the touch screens: a title bar (Wi-Fi bars, battery
+  with `+` while charging), the channel in small text below it, who is talking (or `TX`, the whole screen
   inverted, while you talk; or how many are online) and the Zello state with
   the volume. Setup is done in a browser (the web config).
 - Buttons:
