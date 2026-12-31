@@ -90,7 +90,10 @@ static esp_err_t save_snapshot(const snapshot_t *snapshot)
     nvs_handle_t h;
     esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
     if (err != ESP_OK) return err;
-    stored_snapshot_t stored = {.version = snapshot->version, .size = SETTINGS_SNAPSHOT_BYTES};
+    // Static, not on the stack: callers hold s_lock, and small tasks such as
+    // the web config's Wi-Fi join overflow with two 1.3 KB copies on board.
+    static stored_snapshot_t stored;
+    stored = (stored_snapshot_t){.version = snapshot->version, .size = SETTINGS_SNAPSHOT_BYTES};
     memcpy(stored.values, &snapshot->values, SETTINGS_SNAPSHOT_BYTES);
     err = nvs_set_blob(h, SNAPSHOT_KEY, &stored, sizeof(stored));
     memset(&stored, 0, sizeof(stored));

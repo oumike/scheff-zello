@@ -791,7 +791,7 @@ static esp_err_t h_wifi(httpd_req_t *req)
     s_join.state = JOIN_BUSY;
     // Answer first: joining can move the hotspot's channel and drop the phone
     // for a moment. The page polls /api/status for the outcome.
-    if (xTaskCreate(join_task, "web_join", 4096, NULL, 5, NULL) != pdPASS) {
+    if (xTaskCreate(join_task, "web_join", 6144, NULL, 5, NULL) != pdPASS) {
         s_join.state = JOIN_FAILED;
         return send_error(req, "500 Internal Server Error", "Couldn't start the join.");
     }
