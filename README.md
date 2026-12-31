@@ -184,8 +184,9 @@ implemented; it has not yet been through a long soak test on hardware.
   other boards have no motor and ignore it.
 - Audio is the ES8311 DAC into the NS4150B speaker amplifier and the ES7210
   microphone ADC (two microphones, averaged), sharing one I2S port. The
-  battery is read through the BQ27220 fuel gauge. The microSD slot works as
-  on the other boards (backups at its root).
+  battery is read through the BQ27220 fuel gauge. There is no microSD slot:
+  backups are downloaded and imported through the browser only, and after a
+  crash the core dump stays in flash (no crash reports).
 
 ### M5Stack CardputerZero
 

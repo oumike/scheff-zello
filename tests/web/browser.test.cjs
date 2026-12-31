@@ -407,3 +407,17 @@ test('vibration choice shows only on devices with a motor and is saved', async (
   await motor.save();
   assert.equal(motor.sent('/api/audio')[0].body.vibrate, 'strong');
 });
+
+test('SD card backup buttons show only on devices with storage', async () => {
+  const device = {os_wifi: false, crash_reports: true, storage_on: 'on the SD card',
+    storage_from: 'from the SD card', vibrate: false};
+  const card = await page({device: {...device, storage: true}});
+  assert.equal(card.el('sdx').hidden, false);
+  assert.equal(card.el('sdi').hidden, false);
+
+  const none = await page({device: {...device, storage: false}});
+  assert.equal(none.el('sdx').hidden, true);
+  assert.equal(none.el('sdi').hidden, true);
+  assert.ok(!none.el('dl').hidden);
+  assert.ok(!none.el('up').hidden);
+});

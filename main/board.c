@@ -939,11 +939,6 @@ esp_err_t board_audio_power(bool on)
     return ESP_OK;
 }
 
-esp_err_t board_sd_power(bool on)
-{
-    return ESP_OK;
-}
-
 i2c_master_bus_handle_t board_main_i2c_bus(void)
 {
     return s_i2c;

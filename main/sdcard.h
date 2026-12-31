@@ -24,6 +24,14 @@
 #define SDCARD_NOT_FOUND_HINT "No backup found. Insert the microSD card holding scheff-zello-backup.yaml."
 #endif
 
+// The Waveshare LR1121 has no microSD slot: sdcard_mount() always fails with
+// ESP_ERR_NOT_SUPPORTED, and backups go through the browser only.
+#if CONFIG_ZELLO_BOARD_WAVESHARE_LR1121
+#define SDCARD_SUPPORTED 0
+#else
+#define SDCARD_SUPPORTED 1
+#endif
+
 // Mounts the board's microSD card at /sdcard if it isn't already. Safe to call
 // repeatedly: a card inserted after boot is picked up on the next call.
 esp_err_t sdcard_mount(void);
